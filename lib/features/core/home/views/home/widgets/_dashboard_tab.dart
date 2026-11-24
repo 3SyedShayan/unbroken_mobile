@@ -37,8 +37,9 @@ class _DashboardTabState extends State<_DashboardTab> {
     DaySettings settings,
   ) {
     final user = AuthCubit.c(context).state.user;
-    if (user != null) {
-      GoalsCubit.c(context).startObserving(user.uid);
+    final docId = user?.firestoreDocumentId ?? user?.uid;
+    if (docId != null) {
+      GoalsCubit.c(context).startObserving(docId);
     }
     final dayKey = settings.logicalDayKey(now);
     final todayItems = focusState.focusForDay(dayKey).itemsList;
@@ -223,12 +224,15 @@ class _DashboardTabState extends State<_DashboardTab> {
                                     ),
                                     onToggle: () {
                                       if (!settings.didCheckInOnce) {
-                                        final uid = AuthCubit.c(
+                                        final user = AuthCubit.c(
                                           context,
-                                        ).state.user?.uid;
+                                        ).state.user;
+                                        final docId =
+                                            user?.firestoreDocumentId ??
+                                            user?.uid;
                                         SettingsCubit.c(
                                           context,
-                                        ).setDidCheckInOnce(true, uid);
+                                        ).setDidCheckInOnce(true, docId);
                                       }
                                       HabitsCubit.c(context).toggleCheckIn(
                                         habit: habit,

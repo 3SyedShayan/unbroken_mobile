@@ -51,14 +51,16 @@ class _SettingsTab extends StatelessWidget {
                         _DayEndHourTile(
                           dayEndHour: settings.dayEndHour,
                           onChanged: (hour) {
-                            SettingsCubit.c(context).setDayEndHour(hour, user?.uid);
+                            final docId = user?.firestoreDocumentId ?? user?.uid;
+                            SettingsCubit.c(context).setDayEndHour(hour, docId);
                           },
                         ),
                         const Divider(height: 1, indent: 56, color: AppColors.divider),
                         _AtRiskWindowTile(
                           atRiskHours: settings.atRiskWindowHours,
                           onChanged: (hours) {
-                            SettingsCubit.c(context).setAtRiskWindowHours(hours, user?.uid);
+                            final docId = user?.firestoreDocumentId ?? user?.uid;
+                            SettingsCubit.c(context).setAtRiskWindowHours(hours, docId);
                           },
                         ),
                       ],
@@ -170,8 +172,8 @@ class _SettingsTab extends StatelessWidget {
                           subtitle: 'Otherwise weeks start on Sunday',
                           value: settings.weekStartMonday,
                           onChanged: (val) {
-                            final uid = user?.uid;
-                            SettingsCubit.c(context).toggleWeekStartMonday(val, uid);
+                            final docId = user?.firestoreDocumentId ?? user?.uid;
+                            SettingsCubit.c(context).toggleWeekStartMonday(val, docId);
                           },
                         ),
                         const Divider(height: 1, indent: 56, color: AppColors.divider),

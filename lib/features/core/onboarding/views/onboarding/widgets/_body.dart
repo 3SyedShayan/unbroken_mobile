@@ -29,10 +29,11 @@ class _BodyState extends State<_Body> {
   }
 
   Future<void> _finishOnboarding({bool enableReminders = false}) async {
-    final uid = AuthCubit.c(context).state.user?.uid;
+    final user = AuthCubit.c(context).state.user;
+    final docId = user?.firestoreDocumentId ?? user?.uid;
     await SettingsCubit.c(context).completeOnboarding(
       enableReminders: enableReminders,
-      uid: uid,
+      uid: docId,
     );
     if (!mounted) return;
     AppRoutes.home.pushReplace(context);

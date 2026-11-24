@@ -217,8 +217,8 @@ return $default(_that.uid,_that.email,_that.displayName,_that.photoUrl);case _:
 /// @nodoc
 @JsonSerializable()
 
-class _AuthUser implements AuthUser {
-  const _AuthUser({required this.uid, this.email, this.displayName, this.photoUrl});
+class _AuthUser extends AuthUser {
+  const _AuthUser({required this.uid, this.email, this.displayName, this.photoUrl}): super._();
   factory _AuthUser.fromJson(Map<String, dynamic> json) => _$AuthUserFromJson(json);
 
 @override final  String uid;

@@ -7,6 +7,7 @@ import 'package:unbroken_mobile/configs/configs.dart';
 import 'package:unbroken_mobile/core/lifecycle/sign_out_cleanup_registry.dart';
 import 'package:unbroken_mobile/features/core/auth/models/auth_user.dart';
 import 'package:unbroken_mobile/features/core/auth/repositories/auth_repo.dart';
+import 'package:unbroken_mobile/services/firebase/cloud_uid_to_email_migrator.dart';
 import 'package:unbroken_mobile/services/firebase/crash/crashlytics.dart';
 import 'package:unbroken_mobile/services/firebase/sync_status_tracker.dart';
 
@@ -50,6 +51,12 @@ class AuthCubit extends Cubit<AuthState> {
         syncState: _mapSyncStatus(SyncStatusTracker.ins.current),
       ));
       unawaited(EnhancedCrashlytics.ins.setUserContext(userId: user.uid));
+      unawaited(
+        CloudUidToEmailMigrator.migrateIfNeeded(
+          uid: user.uid,
+          userEmail: user.email,
+        ),
+      );
     }
 
     _sub = _repo.authStateChanges().listen((userData) {
@@ -60,6 +67,12 @@ class AuthCubit extends Cubit<AuthState> {
           syncState: _mapSyncStatus(SyncStatusTracker.ins.current),
         ));
         unawaited(EnhancedCrashlytics.ins.setUserContext(userId: user.uid));
+        unawaited(
+          CloudUidToEmailMigrator.migrateIfNeeded(
+            uid: user.uid,
+            userEmail: user.email,
+          ),
+        );
       } else {
         emit(state.copyWith(
           clearUser: true,
@@ -75,6 +88,12 @@ class AuthCubit extends Cubit<AuthState> {
       final raw = await _repo.signInWithGoogle();
       final user = AuthUser.fromJson(raw);
       unawaited(EnhancedCrashlytics.ins.setUserContext(userId: user.uid));
+      unawaited(
+        CloudUidToEmailMigrator.migrateIfNeeded(
+          uid: user.uid,
+          userEmail: user.email,
+        ),
+      );
       emit(state.copyWith(
         user: user,
         syncState: _mapSyncStatus(SyncStatusTracker.ins.current),

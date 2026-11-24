@@ -16,8 +16,9 @@ class _GoalsTabState extends State<_GoalsTab> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final user = AuthCubit.c(context).state.user;
-      if (user != null) {
-        GoalsCubit.c(context).startObserving(user.uid);
+      final docId = user?.firestoreDocumentId ?? user?.uid;
+      if (docId != null) {
+        GoalsCubit.c(context).startObserving(docId);
       }
     });
   }

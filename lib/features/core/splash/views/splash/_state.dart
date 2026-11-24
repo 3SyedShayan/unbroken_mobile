@@ -20,9 +20,10 @@ class _ScreenState extends ChangeNotifier {
     if (user != null) {
       // Start observing user streams concurrently with splash animation.
       // GoalsCubit starts lazily when the user opens the Goals or Progress tab.
-      habitsCubit.startObserving(user.uid);
-      focusCubit.startObserving(user.uid);
-      final settingsFuture = settingsCubit.startObserving(user.uid);
+      final docId = user.firestoreDocumentId ?? user.uid;
+      habitsCubit.startObserving(docId);
+      focusCubit.startObserving(docId);
+      final settingsFuture = settingsCubit.startObserving(docId);
 
       await Future.wait([
         splashDelay,
