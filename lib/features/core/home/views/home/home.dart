@@ -36,9 +36,7 @@ import 'package:unbroken_mobile/features/core/progress/widgets/activity_overview
 import 'package:unbroken_mobile/features/core/progress/widgets/habit_progress_card.dart';
 import 'package:unbroken_mobile/features/core/progress/widgets/momentum_summary_row.dart';
 import 'package:unbroken_mobile/features/core/progress/widgets/progress_header.dart';
-import 'package:unbroken_mobile/features/core/progress/widgets/progress_insights_card.dart';
 import 'package:unbroken_mobile/features/core/progress/widgets/progress_shimmer.dart';
-import 'package:unbroken_mobile/features/core/progress/widgets/task_momentum_card.dart';
 import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
 import 'package:unbroken_mobile/features/support/settings/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/router/router.dart';

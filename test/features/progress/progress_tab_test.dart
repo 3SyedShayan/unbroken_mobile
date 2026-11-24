@@ -216,6 +216,10 @@ void main() {
     expect(find.text('Unbroken days'), findsOneWidget);
     expect(find.text('Best run'), findsOneWidget);
 
+    // Insights cards must not be present
+    expect(find.text('DAILY TASKS'), findsNothing);
+    expect(find.text('MOMENTUM INSIGHTS'), findsNothing);
+
     // Individual daily task names must never appear on Progress
     expect(
       find.textContaining('SECRET_TASK_TITLE_XYZ', findRichText: true),

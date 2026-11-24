@@ -21,8 +21,9 @@ class _ProgressTabState extends State<_ProgressTab> {
       );
       _ensureWindows(range);
       final user = AuthCubit.c(context).state.user;
-      if (user != null) {
-        GoalsCubit.c(context).startObserving(user.uid);
+      final docId = user?.firestoreDocumentId ?? user?.uid;
+      if (docId != null) {
+        GoalsCubit.c(context).startObserving(docId);
       }
     });
   }
@@ -139,22 +140,6 @@ class _ProgressTabState extends State<_ProgressTab> {
                                       onClearSelectedDay: () =>
                                           setState(() => _selectedDay = null),
                                     ),
-                                    if (snapshot.taskSummary.trackedDaysInRange > 0 ||
-                                        snapshot.taskSummary.bestStreak > 0) ...[
-                                      Space.y.t12,
-                                      TaskMomentumCard(
-                                        summary: snapshot.taskSummary,
-                                        onViewMap: () => setState(
-                                          () => _filter = ActivityFilter.tasks,
-                                        ),
-                                      ),
-                                    ],
-                                    if (snapshot.strongestWeekday != null ||
-                                        snapshot.topHabit != null ||
-                                        snapshot.goalsCompletedInRange > 0) ...[
-                                      Space.y.t12,
-                                      ProgressInsightsCard(snapshot: snapshot),
-                                    ],
                                     if (snapshot.habitSummaries.isNotEmpty) ...[
                                       Space.y.t20,
                                       Text(
