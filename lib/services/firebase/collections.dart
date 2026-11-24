@@ -36,7 +36,23 @@ abstract final class Collections {
   static const String appPublicConfig = 'app_public_config';
 
   // ── Canonical Path Builders ──────────────────────────────────────
-  /// Canonical path to a user document: `users/{uid}`
+  /// Canonical Firestore `users` document ID derived from an authenticated user's email.
+  /// Trims whitespace/newlines, lowercases, and rejects empty strings, missing `@`,
+  /// path separators (`/`), and reserved segment names (`.` / `..`).
+  static String? userDocumentId(String? email) {
+    if (email == null) return null;
+    final raw = email.trim().toLowerCase();
+    if (raw.isEmpty ||
+        !raw.contains('@') ||
+        raw.contains('/') ||
+        raw == '.' ||
+        raw == '..') {
+      return null;
+    }
+    return raw;
+  }
+
+  /// Canonical path to a user document: `users/{userId}`
   static String userDocPath(String uid) => '$users/$uid';
 
   /// Canonical path to a user's habits collection: `users/{uid}/habits`
