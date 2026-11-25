@@ -7,10 +7,14 @@ import 'package:unbroken_mobile/features/core/focus/repositories/focus_repo.dart
 import 'package:unbroken_mobile/features/core/focus/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/core/goals/repositories/goals_repo.dart';
 import 'package:unbroken_mobile/features/core/goals/viewmodel/cubit.dart';
+import 'package:unbroken_mobile/features/core/habits/models/habit.dart';
 import 'package:unbroken_mobile/features/core/habits/repositories/habits_repo.dart';
 import 'package:unbroken_mobile/features/core/habits/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/core/habits/views/detail/detail.dart';
 import 'package:unbroken_mobile/features/core/home/views/home/home.dart';
+import 'package:unbroken_mobile/features/core/progress/domain/progress_models.dart';
+import 'package:unbroken_mobile/features/core/progress/domain/progress_range.dart';
+import 'package:unbroken_mobile/features/core/progress/widgets/habit_progress_card.dart';
 import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
 import 'package:unbroken_mobile/features/support/settings/repositories/settings_repo.dart';
 import 'package:unbroken_mobile/features/support/settings/viewmodel/cubit.dart';
@@ -265,6 +269,9 @@ void main() {
     final readPos = tester.getTopLeft(find.text('Read Book'));
     final runPos = tester.getTopLeft(find.text('Morning Run'));
     expect(readPos.dy, lessThan(runPos.dy));
+    expect(find.text('1d'), findsNWidgets(2));
+    expect(find.textContaining('🔥 1d'), findsNothing);
+    expect(find.textContaining('🔥 0d'), findsNothing);
 
     // Tap habit card -> navigates to HabitDetailScreen (FlameHero has a repeating animation)
     await tester.ensureVisible(find.text('Read Book'));
@@ -279,5 +286,59 @@ void main() {
     await habitsCubit.close();
     await focusCubit.close();
     await goalsCubit.close();
+  });
+
+  group('HabitProgressCard streak fire icon visibility', () {
+    final habit = Habit(
+      id: 'h_read',
+      name: 'Read Book',
+      emoji: '📖',
+      colorHex: '#3E7BC4',
+      createdAt: DateTime(2026, 1, 1),
+    );
+    final today = DateTime(2026, 11, 24);
+
+    Future<void> pumpCard(WidgetTester tester, int currentStreak) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HabitProgressCard(
+              summary: HabitRangeSummary(
+                habit: habit,
+                completedDaysInRange: currentStreak,
+                eligibleDaysInRange: 10,
+                consistencyPercent: currentStreak * 10,
+                currentStreak: currentStreak,
+                bestStreak: 5,
+                completedDayKeys: const {},
+              ),
+              range: ProgressRange.oneMonth,
+              today: today,
+              weekStartsMonday: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('hides fire icon when currentStreak is 0 (broken)',
+        (tester) async {
+      await pumpCard(tester, 0);
+      expect(find.text('0d'), findsOneWidget);
+      expect(find.textContaining('🔥'), findsNothing);
+    });
+
+    testWidgets('hides fire icon when currentStreak is 1 day', (tester) async {
+      await pumpCard(tester, 1);
+      expect(find.text('1d'), findsOneWidget);
+      expect(find.textContaining('🔥'), findsNothing);
+    });
+
+    testWidgets('shows fire icon when currentStreak is greater than 1 day',
+        (tester) async {
+      await pumpCard(tester, 2);
+      expect(find.text('🔥 2d'), findsOneWidget);
+    });
   });
 }

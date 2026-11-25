@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:unbroken_mobile/configs/configs.dart';
+import 'package:unbroken_mobile/features/core/habits/domain/streak_calculator.dart';
 import 'package:unbroken_mobile/features/core/progress/domain/progress_models.dart';
 import 'package:unbroken_mobile/features/core/progress/domain/progress_range.dart';
 import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
@@ -25,14 +26,13 @@ class HabitProgressCard extends StatelessWidget {
     App.init(context);
     final habit = summary.habit;
     final emoji = habit.emoji.isEmpty ? '🔥' : habit.emoji;
+    final showStreakFlame = StreakCalculator.shouldShowStreakFlame(
+      summary.currentStreak,
+    );
 
     return GestureDetector(
       onTap: () {
-        Navigator.pushNamed(
-          context,
-          AppRoutes.habitDetail,
-          arguments: habit,
-        );
+        Navigator.pushNamed(context, AppRoutes.habitDetail, arguments: habit);
       },
       behavior: HitTestBehavior.opaque,
       child: Container(
@@ -59,8 +59,10 @@ class HabitProgressCard extends StatelessWidget {
                 ),
                 Space.x.t08,
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: habit.color.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(6),
@@ -72,8 +74,14 @@ class HabitProgressCard extends StatelessWidget {
                 ),
                 Space.x.t08,
                 Text(
-                  '🔥 ${summary.currentStreak}d',
-                  style: AppText.b2b.cl(habit.color),
+                  showStreakFlame
+                      ? '🔥 ${summary.currentStreak}d'
+                      : '${summary.currentStreak}d',
+                  style: AppText.b2b.cl(
+                    summary.currentStreak > 0
+                        ? habit.color
+                        : AppTheme.c.subText,
+                  ),
                 ),
                 Icon(
                   Icons.chevron_right_rounded,
@@ -98,8 +106,8 @@ class HabitProgressCard extends StatelessWidget {
               showDayNumbers: false,
               levelForDate: (date) =>
                   summary.completedDayKeys.contains(DaySettings.dayKey(date))
-                      ? 4
-                      : 0,
+                  ? 4
+                  : 0,
             ),
           ],
         ),

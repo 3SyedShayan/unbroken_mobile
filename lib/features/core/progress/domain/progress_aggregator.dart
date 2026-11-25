@@ -40,7 +40,11 @@ abstract class ProgressAggregator {
   }) {
     final today = settings.logicalDay(now);
     final endDay = DateTime(today.year, today.month, today.day);
-    final startDay = DateTime(endDay.year, endDay.month, endDay.day - (range.days - 1));
+    final startDay = DateTime(
+      endDay.year,
+      endDay.month,
+      endDay.day - (range.days - 1),
+    );
 
     // Index entries by dayKey and by habitId for O(1) lookups.
     final habitsDoneByDay = <String, Set<String>>{};
@@ -78,7 +82,11 @@ abstract class ProgressAggregator {
         observedWindowDays == null || observedWindowDays >= range.days * 2;
     if (canComputeDelta) {
       final prevEnd = DateTime(startDay.year, startDay.month, startDay.day - 1);
-      final prevStart = DateTime(prevEnd.year, prevEnd.month, prevEnd.day - (range.days - 1));
+      final prevStart = DateTime(
+        prevEnd.year,
+        prevEnd.month,
+        prevEnd.day - (range.days - 1),
+      );
       final prevPeriod = _evaluateWindow(
         startDay: prevStart,
         endDay: prevEnd,
@@ -88,7 +96,8 @@ abstract class ProgressAggregator {
         focusByDay: focusByDay,
       );
       if (prevPeriod.activeDaysCount >= 3 && prevPeriod.eligibleDaysCount > 0) {
-        deltaVsPrevious = currentPeriod.consistencyPercent - prevPeriod.consistencyPercent;
+        deltaVsPrevious =
+            currentPeriod.consistencyPercent - prevPeriod.consistencyPercent;
       }
     }
 
@@ -128,15 +137,17 @@ abstract class ProgressAggregator {
       if (stats.best > bestHabitStreak) bestHabitStreak = stats.best;
       if (stats.current > 0) activeStreaksCount += 1;
 
-      habitSummaries.add(HabitRangeSummary(
-        habit: habit,
-        completedDaysInRange: completedInRange,
-        eligibleDaysInRange: eligibleInRange,
-        consistencyPercent: consistency,
-        currentStreak: stats.current,
-        bestStreak: stats.best,
-        completedDayKeys: Set<String>.unmodifiable(completedKeys),
-      ));
+      habitSummaries.add(
+        HabitRangeSummary(
+          habit: habit,
+          completedDaysInRange: completedInRange,
+          eligibleDaysInRange: eligibleInRange,
+          consistencyPercent: consistency,
+          currentStreak: stats.current,
+          bestStreak: stats.best,
+          completedDayKeys: Set<String>.unmodifiable(completedKeys),
+        ),
+      );
     }
 
     final taskStats = FocusStreakCalculator.stats(
@@ -233,15 +244,17 @@ abstract class ProgressAggregator {
         }
       }
 
-      final habitRatio =
-          eligibleHabits > 0 ? (habitsDone / eligibleHabits).clamp(0.0, 1.0) : 0.0;
+      final habitRatio = eligibleHabits > 0
+          ? (habitsDone / eligibleHabits).clamp(0.0, 1.0)
+          : 0.0;
 
       final focus = focusByDay[key];
       final focusItems = focus?.itemsList ?? const [];
       final tasksTotal = focusItems.length;
       final tasksDone = focusItems.where((it) => it.done).length;
-      final taskRatio =
-          tasksTotal > 0 ? (tasksDone / tasksTotal).clamp(0.0, 1.0) : 0.0;
+      final taskRatio = tasksTotal > 0
+          ? (tasksDone / tasksTotal).clamp(0.0, 1.0)
+          : 0.0;
 
       if (tasksTotal > 0) {
         tasksTrackedDays += 1;
@@ -269,10 +282,13 @@ abstract class ProgressAggregator {
       if (hasEligible) {
         eligibleDaysCount += 1;
         sumAllRatio += allRatio;
-        weekdayRatios.putIfAbsent(cursor.weekday, () => <double>[]).add(allRatio);
+        weekdayRatios
+            .putIfAbsent(cursor.weekday, () => <double>[])
+            .add(allRatio);
       }
 
-      final isUnbroken = hasEligible &&
+      final isUnbroken =
+          hasEligible &&
           (eligibleHabits == 0 || habitsDone >= eligibleHabits) &&
           (tasksTotal == 0 || tasksDone >= tasksTotal);
       if (isUnbroken) unbrokenDaysCount += 1;
