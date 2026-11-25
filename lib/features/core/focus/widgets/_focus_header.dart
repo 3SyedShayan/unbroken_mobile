@@ -23,6 +23,7 @@ class _FocusHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     App.init(context);
     final ratio = total > 0 ? (done / total).clamp(0.0, 1.0) : 0.0;
+    final showStreakFlame = StreakCalculator.shouldShowStreakFlame(streak);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -30,7 +31,10 @@ class _FocusHeader extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text('Daily Tasks', style: AppText.h3b.cl(AppTheme.c.text)),
+              child: Text(
+                'Daily Tasks',
+                style: AppText.h3b.cl(AppTheme.c.text),
+              ),
             ),
             if (showPullFromGoals && onPullFromGoals != null) ...[
               GestureDetector(
@@ -62,9 +66,9 @@ class _FocusHeader extends StatelessWidget {
                   ),
                 ),
               ),
-              if (streak > 0) Space.x.t08,
+              if (showStreakFlame) Space.x.t08,
             ],
-            if (streak > 0)
+            if (showStreakFlame)
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

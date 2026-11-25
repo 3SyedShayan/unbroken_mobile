@@ -1,9 +1,12 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unbroken_mobile/features/core/focus/domain/focus_streak_calculator.dart';
 import 'package:unbroken_mobile/features/core/focus/models/daily_focus.dart';
 import 'package:unbroken_mobile/features/core/focus/models/focus_item.dart';
 import 'package:unbroken_mobile/features/core/focus/repositories/focus_repo.dart';
 import 'package:unbroken_mobile/features/core/focus/viewmodel/cubit.dart';
+import 'package:unbroken_mobile/features/core/focus/widgets/focus_list_card.dart';
 import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
 
 class _MockFocusRepo extends FocusRepo {
@@ -219,6 +222,103 @@ void main() {
       expect(results.length, 1);
       expect(results.first.totalCount, 1);
       expect(results.first.dayKey, '2026-11-17');
+    });
+  });
+
+  group('FocusListCard streak fire icon visibility', () {
+    const settings = DaySettings(dayEndHour: 3, streakSounds: false);
+    final now = DateTime(2026, 11, 17, 12, 0);
+    final today = settings.logicalDay(now);
+
+    Future<FocusCubit> pumpFocusCard(
+      WidgetTester tester,
+      Map<String, Map<String, dynamic>> docsByDay,
+    ) async {
+      final repo = _MockFocusRepo();
+      repo.savedData.addAll(docsByDay);
+      final cubit = FocusCubit(repo: repo);
+      cubit.startObserving('test_uid');
+
+      await tester.pumpWidget(
+        BlocProvider<FocusCubit>.value(
+          value: cubit,
+          child: MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: FocusListCard(
+                  today: today,
+                  now: now,
+                  settings: settings,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return cubit;
+    }
+
+    Map<String, dynamic> focusDoc(String dayKey, {required bool done}) => {
+          'logicalDayKey': dayKey,
+          'slots': {
+            '0': {'id': 's0', 'text': 'Ship feature', 'done': done},
+          },
+        };
+
+    testWidgets('hides fire icon when cleared today only (1-day streak)',
+        (tester) async {
+      final cubit = await pumpFocusCard(tester, {
+        '2026-11-17': focusDoc('2026-11-17', done: true),
+      });
+
+      expect(find.text('all done for today'), findsOneWidget);
+      expect(find.textContaining('🔥'), findsNothing);
+
+      await cubit.close();
+    });
+
+    testWidgets('shows fire icon when cleared yesterday and today (2-day streak)',
+        (tester) async {
+      final cubit = await pumpFocusCard(tester, {
+        '2026-11-16': focusDoc('2026-11-16', done: true),
+        '2026-11-17': focusDoc('2026-11-17', done: true),
+      });
+
+      expect(find.text('all done — 2 days in a row 🔥'), findsOneWidget);
+      expect(find.text('🔥'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+
+      await cubit.close();
+    });
+
+    testWidgets(
+        'shows header fire icon during grace window for active 2-day streak',
+        (tester) async {
+      final cubit = await pumpFocusCard(tester, {
+        '2026-11-15': focusDoc('2026-11-15', done: true),
+        '2026-11-16': focusDoc('2026-11-16', done: true),
+        '2026-11-17': focusDoc('2026-11-17', done: false),
+      });
+
+      expect(find.text('0 of 1 done today'), findsOneWidget);
+      expect(find.text('🔥'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+
+      await cubit.close();
+    });
+
+    testWidgets('hides fire icon when streak is broken', (tester) async {
+      final cubit = await pumpFocusCard(tester, {
+        '2026-11-14': focusDoc('2026-11-14', done: true),
+        '2026-11-15': focusDoc('2026-11-15', done: true),
+        '2026-11-17': focusDoc('2026-11-17', done: false),
+      });
+
+      expect(find.text('0 of 1 done today'), findsOneWidget);
+      expect(find.textContaining('🔥'), findsNothing);
+
+      await cubit.close();
     });
   });
 }

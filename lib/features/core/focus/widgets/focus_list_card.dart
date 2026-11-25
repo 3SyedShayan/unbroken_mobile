@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:unbroken_mobile/configs/configs.dart';
 import 'package:unbroken_mobile/features/core/focus/models/focus_item.dart';
 import 'package:unbroken_mobile/features/core/focus/viewmodel/cubit.dart';
+import 'package:unbroken_mobile/features/core/habits/domain/streak_calculator.dart';
 import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
 import 'package:unbroken_mobile/shared/widgets/animations/animated_checkmark.dart';
 import 'package:unbroken_mobile/shared/widgets/animations/animated_text.dart';
@@ -43,10 +44,9 @@ class _FocusListCardState extends State<FocusListCard> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      FocusCubit.c(context).applyRolloverIfEnabled(
-        asOf: widget.now,
-        settings: widget.settings,
-      );
+      FocusCubit.c(
+        context,
+      ).applyRolloverIfEnabled(asOf: widget.now, settings: widget.settings);
     });
   }
 
@@ -71,21 +71,23 @@ class _FocusListCardState extends State<FocusListCard> {
         );
 
         final filled = items.where((it) => it.text.trim().isNotEmpty).length;
-        final done =
-            items.where((it) => it.done && it.text.trim().isNotEmpty).length;
+        final done = items
+            .where((it) => it.done && it.text.trim().isNotEmpty)
+            .length;
         final cleared = filled > 0 && done == filled;
 
         final statusLine = filled == 0
             ? 'add your tasks for today'
             : (cleared
-                ? (streakStats.current > 1
-                    ? 'all done — ${streakStats.current} days in a row 🔥'
-                    : 'all done for today 🔥')
-                : '$done of $filled done today');
+                  ? (StreakCalculator.shouldShowStreakFlame(streakStats.current)
+                        ? 'all done — ${streakStats.current} days in a row 🔥'
+                        : 'all done for today')
+                  : '$done of $filled done today');
 
         final coreItems = items.take(3).toList();
-        final overflowItems =
-            items.length > 3 ? items.sublist(3) : <FocusItem>[];
+        final overflowItems = items.length > 3
+            ? items.sublist(3)
+            : <FocusItem>[];
         final isAtMax = items.length >= FocusCubit.maxTasks;
 
         return Container(
@@ -122,12 +124,12 @@ class _FocusListCardState extends State<FocusListCard> {
                   ),
                   onTextChanged: (text, pruneEmpty) =>
                       FocusCubit.c(context).updateSlotText(
-                    index: i,
-                    text: text,
-                    asOf: widget.now,
-                    settings: widget.settings,
-                    pruneEmpty: pruneEmpty,
-                  ),
+                        index: i,
+                        text: text,
+                        asOf: widget.now,
+                        settings: widget.settings,
+                        pruneEmpty: pruneEmpty,
+                      ),
                   onCommit: () => FocusCubit.c(context).flushPendingCommits(),
                   onDelete: () {
                     final removed = coreItems[i];
@@ -171,13 +173,14 @@ class _FocusListCardState extends State<FocusListCard> {
                           ),
                           onTextChanged: (text, pruneEmpty) =>
                               FocusCubit.c(context).updateSlotText(
-                            index: i + 3,
-                            text: text,
-                            asOf: widget.now,
-                            settings: widget.settings,
-                            pruneEmpty: pruneEmpty,
-                          ),
-                          onCommit: () => FocusCubit.c(context).flushPendingCommits(),
+                                index: i + 3,
+                                text: text,
+                                asOf: widget.now,
+                                settings: widget.settings,
+                                pruneEmpty: pruneEmpty,
+                              ),
+                          onCommit: () =>
+                              FocusCubit.c(context).flushPendingCommits(),
                           onDelete: () {
                             final removed = overflowItems[i];
                             FocusCubit.c(context).deleteSlot(
