@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:unbroken_mobile/configs/configs.dart';
 import 'package:unbroken_mobile/services/logging/app_log.dart';
@@ -268,7 +269,13 @@ final class CustomFault<T> extends Fault<T> {
 /// Returns the message of the fault
 extension FaultExtension on Fault {
   String get message => switch (this) {
-    final ExceptionFault ex => ex.exception.toString().splitError,
+    final ExceptionFault ex => switch (ex.exception) {
+      final PlatformException pex =>
+        (pex.message != null && pex.message!.trim().isNotEmpty)
+            ? pex.message!.trim()
+            : pex.code,
+      _ => ex.exception.toString().splitError,
+    },
     final ErrorFault err => err.error.toString(),
     final UnknownFault text => text.text,
     final CustomFault fault => fault.faultInfo.toString(),
