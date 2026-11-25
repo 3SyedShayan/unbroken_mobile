@@ -192,4 +192,60 @@ void main() {
       });
     }
   });
+
+  group('HabitRowCard streak fire icon visibility', () {
+    final habit = Habit(
+      id: 'h_meditate',
+      name: 'Morning Meditation',
+      emoji: '🧘',
+      colorHex: '#E2603A',
+      createdAt: DateTime(2026, 1, 1),
+    );
+    final recent10 = List<bool>.filled(10, false);
+
+    Future<void> pumpRow(
+      WidgetTester tester, {
+      required int currentStreak,
+      bool isDone = true,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: HabitRowCard(
+                habit: habit,
+                isDone: isDone,
+                stats: StreakStats(current: currentStreak, best: 10),
+                recentDays: recent10,
+                onTap: () {},
+                onToggle: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('hides streak fire icon when streak is 0 (broken)',
+        (tester) async {
+      await pumpRow(tester, currentStreak: 0);
+      expect(find.text('0'), findsOneWidget);
+      expect(find.text('🔥'), findsNothing);
+    });
+
+    testWidgets('hides streak fire icon when streak is 1 day', (tester) async {
+      await pumpRow(tester, currentStreak: 1);
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('🔥'), findsNothing);
+    });
+
+    testWidgets('shows streak fire icon when streak is greater than 1 day',
+        (tester) async {
+      await pumpRow(tester, currentStreak: 2);
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('🔥'), findsOneWidget);
+    });
+  });
 }

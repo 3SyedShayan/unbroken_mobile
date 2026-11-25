@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:unbroken_mobile/configs/configs.dart';
+import 'package:unbroken_mobile/features/core/habits/domain/streak_calculator.dart';
 import 'package:unbroken_mobile/features/core/habits/models/habit.dart';
 import 'package:unbroken_mobile/features/core/habits/models/streak_stats.dart';
 import 'package:unbroken_mobile/features/core/habits/widgets/coach_mark.dart';
@@ -38,6 +39,9 @@ class _HabitRowCardState extends State<HabitRowCard> {
   @override
   Widget build(BuildContext context) {
     App.init(context);
+    final showStreakFlame = StreakCalculator.shouldShowStreakFlame(
+      widget.stats.current,
+    );
 
     return Stack(
       clipBehavior: Clip.none,
@@ -65,8 +69,8 @@ class _HabitRowCardState extends State<HabitRowCard> {
                   color: widget.isDone
                       ? AppTheme.c.border.withValues(alpha: 0.6)
                       : (widget.isAtRisk
-                          ? AppTheme.c.warning.withValues(alpha: 0.55)
-                          : AppTheme.c.border),
+                            ? AppTheme.c.warning.withValues(alpha: 0.55)
+                            : AppTheme.c.border),
                   width: widget.isAtRisk && !widget.isDone ? 1.3 : 1,
                 ),
               ),
@@ -116,21 +120,31 @@ class _HabitRowCardState extends State<HabitRowCard> {
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Text('🔥', style: TextStyle(fontSize: 10)),
-                                const SizedBox(width: 2),
+                                if (showStreakFlame) ...[
+                                  const Text(
+                                    '🔥',
+                                    style: TextStyle(fontSize: 10),
+                                  ),
+                                  const SizedBox(width: 2),
+                                ],
                                 AnimatedSwitcher(
                                   duration: AppProps.fast,
-                                  transitionBuilder: (child, animation) => ScaleTransition(
-                                    scale: CurvedAnimation(
-                                      parent: animation,
-                                      curve: Curves.easeOutBack,
-                                    ),
-                                    child: child,
-                                  ),
+                                  transitionBuilder: (child, animation) =>
+                                      ScaleTransition(
+                                        scale: CurvedAnimation(
+                                          parent: animation,
+                                          curve: Curves.easeOutBack,
+                                        ),
+                                        child: child,
+                                      ),
                                   child: Text(
                                     '${widget.stats.current}',
                                     key: ValueKey(widget.stats.current),
-                                    style: AppText.b2b.cl(widget.habit.color),
+                                    style: AppText.b2b.cl(
+                                      widget.stats.current > 0
+                                          ? widget.habit.color
+                                          : AppTheme.c.subText,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -166,12 +180,9 @@ class _HabitRowCardState extends State<HabitRowCard> {
           const Positioned(
             right: 8,
             top: -34,
-            child: IgnorePointer(
-              child: CoachMark(text: 'Tap to log today 🔥'),
-            ),
+            child: IgnorePointer(child: CoachMark(text: 'Tap to log today 🔥')),
           ),
       ],
     );
   }
 }
-

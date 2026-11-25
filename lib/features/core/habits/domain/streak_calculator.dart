@@ -4,6 +4,13 @@ import 'package:unbroken_mobile/features/core/habits/models/streak_stats.dart';
 import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
 
 abstract class StreakCalculator {
+  /// Whether [currentStreak] qualifies to display the running-streak fire icon.
+  ///
+  /// Shown only while currently part of an active running streak strictly
+  /// longer than 1 day (`currentStreak > 1`). Broken (`0`) and single-day (`1`)
+  /// streaks do not show the fire icon.
+  static bool shouldShowStreakFlame(int currentStreak) => currentStreak > 1;
+
   static StreakStats stats({
     required Habit habit,
     required List<Entry> entries,

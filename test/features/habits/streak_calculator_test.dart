@@ -86,6 +86,66 @@ void main() {
       expect(stats.current, 2);
       expect(stats.best, 2);
     });
+
+    test('shouldShowStreakFlame is true only for running streaks > 1 day', () {
+      expect(StreakCalculator.shouldShowStreakFlame(-1), isFalse);
+      expect(StreakCalculator.shouldShowStreakFlame(0), isFalse);
+      expect(StreakCalculator.shouldShowStreakFlame(1), isFalse);
+      expect(StreakCalculator.shouldShowStreakFlame(2), isTrue);
+      expect(StreakCalculator.shouldShowStreakFlame(15), isTrue);
+
+      // Today-only check-in -> streak 1 -> no flame
+      final todayOnly = StreakCalculator.calculateStreak(
+        completedDays: {DateTime(2026, 11, 14)},
+        asOf: today,
+        settings: settings,
+      );
+      expect(todayOnly.current, 1);
+      expect(StreakCalculator.shouldShowStreakFlame(todayOnly.current), isFalse);
+
+      // Yesterday + today -> streak 2 -> show flame
+      final twoDayRun = StreakCalculator.calculateStreak(
+        completedDays: {DateTime(2026, 11, 13), DateTime(2026, 11, 14)},
+        asOf: today,
+        settings: settings,
+      );
+      expect(twoDayRun.current, 2);
+      expect(StreakCalculator.shouldShowStreakFlame(twoDayRun.current), isTrue);
+
+      // Active 2-day running streak in grace period (today not yet done) -> show flame
+      final graceRun = StreakCalculator.calculateStreak(
+        completedDays: {DateTime(2026, 11, 12), DateTime(2026, 11, 13)},
+        asOf: today,
+        settings: settings,
+      );
+      expect(graceRun.current, 2);
+      expect(StreakCalculator.shouldShowStreakFlame(graceRun.current), isTrue);
+
+      // Broken streak -> 0 -> no flame
+      final broken = StreakCalculator.calculateStreak(
+        completedDays: {DateTime(2026, 11, 11), DateTime(2026, 11, 12)},
+        asOf: today,
+        settings: settings,
+      );
+      expect(broken.current, 0);
+      expect(StreakCalculator.shouldShowStreakFlame(broken.current), isFalse);
+
+      // Broken earlier and restarted today -> streak 1 -> no flame
+      final restartedToday = StreakCalculator.calculateStreak(
+        completedDays: {
+          DateTime(2026, 11, 11),
+          DateTime(2026, 11, 12),
+          DateTime(2026, 11, 14),
+        },
+        asOf: today,
+        settings: settings,
+      );
+      expect(restartedToday.current, 1);
+      expect(
+        StreakCalculator.shouldShowStreakFlame(restartedToday.current),
+        isFalse,
+      );
+    });
   });
 }
 
