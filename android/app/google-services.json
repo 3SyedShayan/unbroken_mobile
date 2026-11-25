@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "528485350901",
+    "project_id": "unbroken-19c6d",
+    "storage_bucket": "unbroken-19c6d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:528485350901:android:853da001e2a95e6cc174bc",
+        "android_client_info": {
+          "package_name": "app.unbroken.mobile"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "528485350901-28cd06r4sh8a3v0hqfv2f94flge37kcd.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.unbroken.mobile",
+            "certificate_hash": "91fb0c2d38e584fd2306679140cd9c7c7ce3f3d8"
+          }
+        },
+        {
+          "client_id": "528485350901-v604uj2nr51ebdnpput9v8jrjf4slf9t.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAwupipXXuYtnimDsZGukAUWYKzzogo65c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "528485350901-v604uj2nr51ebdnpput9v8jrjf4slf9t.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "528485350901-p9pg4p1pi0egordi7eipnl11nbuipv1b.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "app.unbroken.Unbroken"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,4 +1,4 @@
-package com.example.unbroken_mobile
+package app.unbroken.mobile
 
 import io.flutter.embedding.android.FlutterActivity
 
