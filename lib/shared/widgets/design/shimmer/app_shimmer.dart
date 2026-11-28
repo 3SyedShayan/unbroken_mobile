@@ -61,9 +61,11 @@ class AppShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    App.init(context);
     return Shimmer.fromColors(
       baseColor: baseColor ?? AppTheme.c.specBackground,
-      highlightColor: highlightColor ?? AppTheme.c.subBackground,
+      highlightColor: highlightColor ??
+          (AppTheme.isDark ? AppTheme.c.border : AppTheme.c.subBackground),
       period: period,
       direction: direction,
       child: child,

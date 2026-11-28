@@ -13,6 +13,7 @@ class _FullOfflineLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    App.init(context);
     return Stack(
       children: [
         ModalBarrier(

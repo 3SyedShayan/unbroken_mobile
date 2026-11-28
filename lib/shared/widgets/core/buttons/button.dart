@@ -94,6 +94,7 @@ class _AppButtonState extends State<AppButton> {
 
   @override
   Widget build(BuildContext context) {
+    App.init(context);
     final data = _mapPropsToData()[widget.style]!;
     final disabledSurface =
         data.surface[AppButtonState.disabled] ?? AppTheme.c.primary;

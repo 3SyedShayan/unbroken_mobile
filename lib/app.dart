@@ -61,7 +61,8 @@ class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!mounted) return;
     if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused) {
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
       try {
         unawaited(FocusCubit.c(context).flushPendingCommits());
       } catch (_) {}
@@ -71,33 +72,44 @@ class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
       // Re-trigger date / active day check on resume (e.g. overnight 3:00 AM rollover)
       setState(() {});
       try {
+        SettingsCubit.c(context).onAppResumed();
         HabitsCubit.c(context).onAppResumed();
         FocusCubit.c(context).onAppResumed();
         GoalsCubit.c(context).onAppResumed();
+        FocusCubit.c(context).applyRolloverIfEnabled(
+          asOf: DateTime.now(),
+          settings: SettingsCubit.c(context).state.settings,
+        );
       } catch (_) {}
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Unbroken',
-      debugShowCheckedModeBanner: false,
-      theme: materialLightTheme,
-      darkTheme: materialDarkTheme,
-      navigatorKey: navigator,
-      scaffoldMessengerKey: scaffoldMessengerKey,
-      routes: appRoutes,
-      onGenerateRoute: onGenerateRoutes,
-      initialRoute: AppRoutes.splash,
-      navigatorObservers: [
-        _routeLogger,
-        NavigationHistoryObserver(),
-      ],
-      builder: (context, child) {
-        App.init(context);
-        return NetworkConnectivityOverlay(
-          child: child ?? const SizedBox.shrink(),
+    return BlocSelector<SettingsCubit, SettingsState, ThemeMode>(
+      selector: (state) => AppTheme.parseMode(state.settings.themeMode),
+      builder: (context, themeMode) {
+        return MaterialApp(
+          title: 'Unbroken',
+          debugShowCheckedModeBanner: false,
+          theme: materialLightTheme,
+          darkTheme: materialDarkTheme,
+          themeMode: themeMode,
+          navigatorKey: navigator,
+          scaffoldMessengerKey: scaffoldMessengerKey,
+          routes: appRoutes,
+          onGenerateRoute: onGenerateRoutes,
+          initialRoute: AppRoutes.splash,
+          navigatorObservers: [
+            _routeLogger,
+            NavigationHistoryObserver(),
+          ],
+          builder: (context, child) {
+            App.init(context);
+            return NetworkConnectivityOverlay(
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
         );
       },
     );

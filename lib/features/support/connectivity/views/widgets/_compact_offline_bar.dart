@@ -8,6 +8,7 @@ class _CompactOfflineBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    App.init(context);
     return Material(
       elevation: 6,
       color: AppTheme.c.subBackground,

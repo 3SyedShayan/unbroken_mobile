@@ -57,18 +57,19 @@ Routes are plain strings in `lib/router/routes.dart`. The string extension (from
 ## Theme & Colors
 
 ### `AppTheme.c` — semantic color tokens
-Always use these — auto-resolves light/dark:
+Always use these — auto-resolves light/dark based on `Theme.of(context).brightness` (via `AppTheme.init(context)` / `App.init(context)`):
 
-- `AppTheme.c.primary`
-- `AppTheme.c.accent`
-- `AppTheme.c.text`
-- `AppTheme.c.subText`
-- `AppTheme.c.background`
-- `AppTheme.c.subBackground`
-- `AppTheme.c.border`
-- `AppTheme.c.error`
-- `AppTheme.c.success`
-- `AppTheme.c.warning`
+- `AppTheme.c.primary`, `AppTheme.c.onPrimary`
+- `AppTheme.c.accent`, `AppTheme.c.onAccent`
+- `AppTheme.c.text`, `AppTheme.c.subText`, `AppTheme.c.hint`, `AppTheme.c.inkFaint`, `AppTheme.c.inkMuted`
+- `AppTheme.c.background`, `AppTheme.c.subBackground`, `AppTheme.c.specBackground`
+- `AppTheme.c.bgGradientTop`, `AppTheme.c.bgGradientBottom`, `AppTheme.c.screenGradient`
+- `AppTheme.c.border`, `AppTheme.c.divider`, `AppTheme.c.fieldBorder`, `AppTheme.c.emptyCell`
+- `AppTheme.c.error`, `AppTheme.c.success`, `AppTheme.c.warning`
+
+### Helpers
+- `AppTheme.isDark` — `bool` indicating whether current theme brightness is dark.
+- `AppTheme.parseMode(String mode)` — maps `'light'`, `'dark'`, `'system'` (or unknown) to `ThemeMode`.
 
 ---
 

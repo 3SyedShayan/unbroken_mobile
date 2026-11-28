@@ -7,13 +7,13 @@ class RippleEffect extends StatefulWidget {
     super.key,
     this.child,
     this.size = 50.0,
-    this.color = AppColors.primary,
+    this.color,
     this.onPressed,
   });
 
   final Widget? child;
   final double size;
-  final Color color;
+  final Color? color;
   final VoidCallback? onPressed;
 
   @override
@@ -38,7 +38,7 @@ class RippleEffectState extends State<RippleEffect>
     super.dispose();
   }
 
-  Widget _button() {
+  Widget _button(Color effectiveColor) {
     Widget button = Center(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(widget.size),
@@ -46,8 +46,8 @@ class RippleEffectState extends State<RippleEffect>
           decoration: BoxDecoration(
             gradient: RadialGradient(
               colors: <Color>[
-                widget.color,
-                Color.lerp(widget.color, Colors.black, .05)!,
+                effectiveColor,
+                Color.lerp(effectiveColor, Colors.black, .05)!,
               ],
             ),
           ),
@@ -76,12 +76,14 @@ class RippleEffectState extends State<RippleEffect>
 
   @override
   Widget build(BuildContext context) {
+    App.init(context);
+    final effectiveColor = widget.color ?? AppTheme.c.primary;
     return CustomPaint(
-      painter: CirclePainter(_controller, color: widget.color),
+      painter: CirclePainter(_controller, color: effectiveColor),
       child: SizedBox(
         width: widget.size * 4.125,
         height: widget.size * 4.125,
-        child: _button(),
+        child: _button(effectiveColor),
       ),
     );
   }
@@ -90,7 +92,7 @@ class RippleEffectState extends State<RippleEffect>
 extension RippleEffectExtension on Widget {
   Widget withRippleEffect({
     double size = 50.0,
-    Color color = AppColors.primary,
+    Color? color,
     VoidCallback? onPressed,
   }) {
     return RippleEffect(

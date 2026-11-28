@@ -74,11 +74,24 @@ class Screen extends StatelessWidget {
 
     body = Padding(padding: padding, child: body);
 
+    final overlayStyle = AppTheme.isDark
+        ? SystemUiOverlayStyle.light.copyWith(
+            statusBarColor: Colors.transparent,
+            statusBarBrightness: Brightness.dark, // for iOS
+            statusBarIconBrightness: Brightness.light, // for Android
+            systemNavigationBarColor: AppTheme.c.background,
+            systemNavigationBarIconBrightness: Brightness.light,
+          )
+        : SystemUiOverlayStyle.dark.copyWith(
+            statusBarColor: Colors.transparent,
+            statusBarBrightness: Brightness.light, // for iOS
+            statusBarIconBrightness: Brightness.dark, // for Android
+            systemNavigationBarColor: AppTheme.c.background,
+            systemNavigationBarIconBrightness: Brightness.dark,
+          );
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark.copyWith(
-        statusBarBrightness: Brightness.light, // for IOS
-        statusBarIconBrightness: Brightness.dark, // for Android
-      ),
+      value: overlayStyle,
       child: Scaffold(
         resizeToAvoidBottomInset: resizeToAvoidBottomInset,
         backgroundColor: scaffoldBackgroundColor ?? AppTheme.c.background,
