@@ -10,6 +10,7 @@ Future<void> showGoalEditSheet(
   BuildContext context, {
   required Goal goal,
   required bool isInToday,
+  bool isPlanningTomorrow = false,
   required void Function({
     required String title,
     String? notes,
@@ -25,6 +26,7 @@ Future<void> showGoalEditSheet(
     builder: (_) => GoalEditSheet(
       goal: goal,
       isInToday: isInToday,
+      isPlanningTomorrow: isPlanningTomorrow,
       onSave: onSave,
       onPushToToday: onPushToToday,
       onDelete: onDelete,
@@ -35,6 +37,7 @@ Future<void> showGoalEditSheet(
 class GoalEditSheet extends StatefulWidget {
   final Goal goal;
   final bool isInToday;
+  final bool isPlanningTomorrow;
   final void Function({
     required String title,
     String? notes,
@@ -49,6 +52,7 @@ class GoalEditSheet extends StatefulWidget {
     super.key,
     required this.goal,
     required this.isInToday,
+    this.isPlanningTomorrow = false,
     required this.onSave,
     required this.onPushToToday,
     required this.onDelete,
@@ -130,7 +134,13 @@ class _GoalEditSheetState extends State<GoalEditSheet> {
             if (!widget.goal.isCompleted) ...[
               Expanded(
                 child: AppButton(
-                  label: widget.isInToday ? 'In Today ✓' : 'Push to Today',
+                  label: widget.isInToday
+                      ? (widget.isPlanningTomorrow
+                          ? 'In Tomorrow ✓'
+                          : 'In Today ✓')
+                      : (widget.isPlanningTomorrow
+                          ? 'Push to Tomorrow'
+                          : 'Push to Today'),
                   style: .creamy,
                   size: .small,
                   mainAxisSize: .max,

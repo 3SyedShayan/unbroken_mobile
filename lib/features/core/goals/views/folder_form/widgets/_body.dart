@@ -82,32 +82,35 @@ class _BodyState extends State<_Body> {
   void _confirmDelete() {
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.c.background,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(
-          'Delete "${widget.folder?.name}"?',
-          style: AppText.h3b.cl(AppTheme.c.text),
-        ),
-        content: Text(
-          'This will delete the folder and all goals inside it. This action cannot be undone.',
-          style: AppText.b1.cl(AppTheme.c.subText),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel', style: AppText.b1.cl(AppTheme.c.subText)),
+      builder: (ctx) {
+        App.init(ctx);
+        return AlertDialog(
+          backgroundColor: AppTheme.c.background,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            'Delete "${widget.folder?.name}"?',
+            style: AppText.h3b.cl(AppTheme.c.text),
           ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              GoalsCubit.c(context).deleteFolder(widget.folder!.id);
-              Navigator.pop(context);
-            },
-            child: Text('Delete', style: AppText.b1b.cl(AppTheme.c.error)),
+          content: Text(
+            'This will delete the folder and all goals inside it. This action cannot be undone.',
+            style: AppText.b1.cl(AppTheme.c.subText),
           ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('Cancel', style: AppText.b1.cl(AppTheme.c.subText)),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                GoalsCubit.c(context).deleteFolder(widget.folder!.id);
+                Navigator.pop(context);
+              },
+              child: Text('Delete', style: AppText.b1b.cl(AppTheme.c.error)),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -119,12 +122,8 @@ class _BodyState extends State<_Body> {
     return Screen(
       keyboardHandler: true,
       child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFFCF6EC), Color(0xFFF5E7D3)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
+        decoration: BoxDecoration(
+          gradient: AppTheme.c.screenGradient,
         ),
         child: SafeArea(
           child: Column(

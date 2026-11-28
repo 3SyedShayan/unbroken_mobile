@@ -51,6 +51,16 @@ class _FocusListCardState extends State<FocusListCard> {
   }
 
   @override
+  void didUpdateWidget(FocusListCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.today != widget.today || oldWidget.now != widget.now) {
+      FocusCubit.c(
+        context,
+      ).applyRolloverIfEnabled(asOf: widget.now, settings: widget.settings);
+    }
+  }
+
+  @override
   void dispose() {
     _addController.dispose();
     super.dispose();
@@ -59,7 +69,8 @@ class _FocusListCardState extends State<FocusListCard> {
   @override
   Widget build(BuildContext context) {
     App.init(context);
-    final dayKey = widget.settings.logicalDayKey(widget.now);
+    final dayKey = widget.settings.activeDayKey(widget.now);
+    final isPlanningTomorrow = widget.settings.isDayEndedEarly(widget.now);
 
     return BlocBuilder<FocusCubit, FocusState>(
       builder: (context, state) {
@@ -76,13 +87,27 @@ class _FocusListCardState extends State<FocusListCard> {
             .length;
         final cleared = filled > 0 && done == filled;
 
-        final statusLine = filled == 0
-            ? 'add your tasks for today'
-            : (cleared
-                  ? (StreakCalculator.shouldShowStreakFlame(streakStats.current)
-                        ? 'all done — ${streakStats.current} days in a row 🔥'
-                        : 'all done for today')
-                  : '$done of $filled done today');
+        final String statusLine;
+        if (isPlanningTomorrow) {
+          if (filled == 0) {
+            statusLine = 'plan your tasks for tomorrow';
+          } else if (cleared) {
+            statusLine = 'all done for tomorrow';
+          } else if (done == 0) {
+            statusLine =
+                '$filled ${filled == 1 ? 'task' : 'tasks'} planned for tomorrow';
+          } else {
+            statusLine = '$done of $filled done';
+          }
+        } else {
+          statusLine = filled == 0
+              ? 'add your tasks for today'
+              : (cleared
+                    ? (StreakCalculator.shouldShowStreakFlame(streakStats.current)
+                          ? 'all done — ${streakStats.current} days in a row 🔥'
+                          : 'all done for today')
+                    : '$done of $filled done today');
+        }
 
         final coreItems = items.take(3).toList();
         final overflowItems = items.length > 3

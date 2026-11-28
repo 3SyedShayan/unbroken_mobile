@@ -10,6 +10,7 @@ class GoalTile extends StatelessWidget {
   final Color folderColor;
   final DateTime today;
   final bool isInToday;
+  final bool isPlanningTomorrow;
   final VoidCallback onToggle;
   final VoidCallback onTap;
   final VoidCallback onPushToToday;
@@ -21,6 +22,7 @@ class GoalTile extends StatelessWidget {
     required this.folderColor,
     required this.today,
     required this.isInToday,
+    this.isPlanningTomorrow = false,
     required this.onToggle,
     required this.onTap,
     required this.onPushToToday,
@@ -126,6 +128,7 @@ class GoalTile extends StatelessWidget {
                 Space.x.t08,
                 _TodayActionPill(
                   isInToday: isInToday,
+                  isPlanningTomorrow: isPlanningTomorrow,
                   onTap: onPushToToday,
                 ),
               ],
@@ -205,14 +208,22 @@ class _GoalMetadataRow extends StatelessWidget {
 
 class _TodayActionPill extends StatelessWidget {
   final bool isInToday;
+  final bool isPlanningTomorrow;
   final VoidCallback onTap;
 
-  const _TodayActionPill({required this.isInToday, required this.onTap});
+  const _TodayActionPill({
+    required this.isInToday,
+    required this.isPlanningTomorrow,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     App.init(context);
     final color = isInToday ? AppTheme.c.success : AppTheme.c.accent;
+    final label = isInToday
+        ? (isPlanningTomorrow ? 'In Tomorrow ✓' : 'In Today ✓')
+        : (isPlanningTomorrow ? 'Tomorrow' : 'Today');
 
     return GestureDetector(
       onTap: isInToday ? null : onTap,
@@ -228,7 +239,7 @@ class _TodayActionPill extends StatelessWidget {
           children: [
             if (!isInToday) Icon(Icons.bolt_rounded, size: 14, color: color),
             Text(
-              isInToday ? 'In Today ✓' : 'Today',
+              label,
               style: AppText.l1b.cl(color),
             ),
           ],

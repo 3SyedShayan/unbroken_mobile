@@ -55,6 +55,10 @@ class _FocusRowState extends State<_FocusRow> {
 
   @override
   void dispose() {
+    if (_controller.text != widget.item.text) {
+      widget.onTextChanged(_controller.text, true);
+      widget.onCommit?.call();
+    }
     _focusNode.removeListener(_handleFocusChange);
     _focusNode.dispose();
     _controller.dispose();

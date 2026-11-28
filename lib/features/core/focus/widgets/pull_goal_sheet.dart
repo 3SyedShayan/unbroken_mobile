@@ -11,6 +11,7 @@ Future<void> showPullGoalSheet(
   BuildContext context, {
   required Set<String> todayTitlesLower,
   required int currentTaskCount,
+  bool isPlanningTomorrow = false,
   required ValueChanged<Goal> onPullGoal,
 }) {
   final goalsCubit = GoalsCubit.c(context);
@@ -21,6 +22,7 @@ Future<void> showPullGoalSheet(
       child: PullGoalSheet(
         todayTitlesLower: todayTitlesLower,
         currentTaskCount: currentTaskCount,
+        isPlanningTomorrow: isPlanningTomorrow,
         onPullGoal: onPullGoal,
       ),
     ),
@@ -30,12 +32,14 @@ Future<void> showPullGoalSheet(
 class PullGoalSheet extends StatefulWidget {
   final Set<String> todayTitlesLower;
   final int currentTaskCount;
+  final bool isPlanningTomorrow;
   final ValueChanged<Goal> onPullGoal;
 
   const PullGoalSheet({
     super.key,
     required this.todayTitlesLower,
     required this.currentTaskCount,
+    this.isPlanningTomorrow = false,
     required this.onPullGoal,
   });
 
@@ -85,12 +89,16 @@ class _PullGoalSheetState extends State<PullGoalSheet> {
         final isLoading =
             goalsState.fetch.isLoading && goalsState.folders.isEmpty;
 
+        final targetLabel = widget.isPlanningTomorrow
+            ? 'Tomorrow\'s Focus'
+            : 'Today\'s Focus';
+
         return AppModalBase(
           icon: Icon(Icons.track_changes_rounded, color: AppTheme.c.accent),
           title: 'Pull from Goals',
           subtitle: isFull
-              ? 'Today\'s Focus is full (${FocusCubit.maxTasks}/${FocusCubit.maxTasks})'
-              : 'Add active goals to Today\'s Focus ($_taskCount/${FocusCubit.maxTasks})',
+              ? '$targetLabel is full (${FocusCubit.maxTasks}/${FocusCubit.maxTasks})'
+              : 'Add active goals to $targetLabel ($_taskCount/${FocusCubit.maxTasks})',
           scrollable: true,
           child: isLoading
               ? Center(
@@ -119,6 +127,7 @@ class _PullGoalSheetState extends State<PullGoalSheet> {
                             todayTitlesLower: widget.todayTitlesLower,
                             addedTitles: _addedTitles,
                             isFull: isFull,
+                            isPlanningTomorrow: widget.isPlanningTomorrow,
                             onPull: _pull,
                           ),
                         ],
@@ -136,6 +145,7 @@ class _FolderGroupSection extends StatelessWidget {
   final Set<String> todayTitlesLower;
   final Set<String> addedTitles;
   final bool isFull;
+  final bool isPlanningTomorrow;
   final ValueChanged<Goal> onPull;
 
   const _FolderGroupSection({
@@ -144,6 +154,7 @@ class _FolderGroupSection extends StatelessWidget {
     required this.todayTitlesLower,
     required this.addedTitles,
     required this.isFull,
+    required this.isPlanningTomorrow,
     required this.onPull,
   });
 
@@ -169,6 +180,7 @@ class _FolderGroupSection extends StatelessWidget {
                     .contains(goals[i].title.trim().toLowerCase()) ||
                 addedTitles.contains(goals[i].title.trim().toLowerCase()),
             isFull: isFull,
+            isPlanningTomorrow: isPlanningTomorrow,
             onTap: () => onPull(goals[i]),
           ),
         ],
@@ -181,12 +193,14 @@ class _PullGoalRow extends StatelessWidget {
   final Goal goal;
   final bool inToday;
   final bool isFull;
+  final bool isPlanningTomorrow;
   final VoidCallback onTap;
 
   const _PullGoalRow({
     required this.goal,
     required this.inToday,
     required this.isFull,
+    required this.isPlanningTomorrow,
     required this.onTap,
   });
 
@@ -195,6 +209,7 @@ class _PullGoalRow extends StatelessWidget {
     App.init(context);
     final disabled = inToday || isFull;
     final pillColor = inToday ? AppTheme.c.success : AppTheme.c.accent;
+    final addedLabel = isPlanningTomorrow ? 'In Tomorrow ✓' : 'In Today ✓';
 
     return Container(
       padding: Space.sym(12, 10),
@@ -226,7 +241,7 @@ class _PullGoalRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                inToday ? 'In Today ✓' : '+ Add',
+                inToday ? addedLabel : '+ Add',
                 style: AppText.l1b.cl(
                   isFull && !inToday ? AppTheme.c.subText : pillColor,
                 ),
