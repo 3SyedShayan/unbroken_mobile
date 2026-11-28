@@ -1,7 +1,6 @@
 # Infrastructure Services & Telemetry — Unbroken Mobile
 
-> Source of truth for app-wide infrastructure services living in `lib/services/` and `lib/core/services/`.
-> Every feature module, data provider, cubit, and screen must follow these service conventions to ensure consistent error handling, telemetry, logging, and data access.
+> Source of truth for app-wide infrastructure services living in `lib/services/` and `lib/core/`.
 
 ---
 
@@ -10,118 +9,91 @@
 ```
 lib/
 ├── services/
-│   ├── fault/                    # Universal typed error handling
-│   │   └── faults.dart           # Fault sealed hierarchy (HttpFault, ExceptionFault, etc.)
-│   ├── firebase/                 # Firebase infrastructure wrappers
-│   │   ├── collections.dart      # Firestore collections and canonical path builders
-│   │   ├── firebase_config.dart  # Region (asia-south1) and timeouts
-│   │   └── crash/                # Crashlytics singleton & navigation tracker
-│   │       ├── crashlytics.dart
-│   │       └── _exts.dart
-│   ├── logging/                  # Logging & navigation observers
-│   │   ├── app_log.dart          # .appLog() ANSI colorized logger
-│   │   └── route_logger.dart     # RouteLogger NavigatorObserver & stack history 
-│   ├── connectivity/             # Network status monitoring
-│   │   ├── connectivity_service.dart
-│   │   └── connectivity_status.dart
-│   ├── cache/                    # Multi-tier local cache
-│   │   ├── ttl_cache.dart        # In-memory time-to-live cache
-│   │   └── cache_service.dart    # Persistent cache layer
-│   └── http/                     # REST HTTP & network inspector
-│       ├── api.dart              # BaseApi client with retry interceptor
-│       ├── urls.dart             # Base URLs configuration
-│       └── alice.dart            # AppAlice (alice_lightweight inspector)
+│   ├── cache/
+│   │   ├── cache_service.dart            # Persistent sync timestamps & Firestore cache clear
+│   │   └── ttl_cache.dart                # Generic in-memory TTL cache
+│   ├── connectivity/
+│   │   ├── connectivity_service.dart     # Network reachability stream & active probes
+│   │   └── connectivity_status.dart      # ConnectivityStatus enum
+│   ├── fault/
+│   │   └── faults.dart                   # Sealed Fault hierarchy (Firebase, HTTP, Exception, Unknown)
+│   ├── firebase/
+│   │   ├── collections.dart              # Centralized Firestore collection & canonical email doc ID builders
+│   │   ├── firebase_config.dart          # Hot window days, cold cache TTL, max cache bytes
+│   │   ├── firestore_write_helper.dart   # Retry/telemetry wrapper for Firestore writes
+│   │   ├── history_window_helper.dart    # Bounded hot/cold month bucket math
+│   │   ├── sync_status_tracker.dart      # Live FirestoreSyncStatus (connecting/synced/offline)
+│   │   ├── cloud_uid_to_email_migrator.dart # Legacy UID -> canonical email doc migration
+│   │   └── crash/
+│   │       ├── crashlytics.dart          # EnhancedCrashlytics singleton
+│   │       └── _exts.dart                # .flog(), .trackUserAction() extensions
+│   ├── http/
+│   │   ├── api.dart                      # BaseApi HTTP client
+│   │   ├── urls.dart                     # Endpoint constants
+│   │   ├── alice.dart                    # AppAlice network inspector
+│   │   └── interceptors/                 # Alice & retry HTTP client wrappers
+│   ├── logging/
+│   │   ├── app_bloc_observer.dart        # Global Cubit/BLoC transition & error observer
+│   │   ├── app_log.dart                  # .appLog() tagged console + Crashlytics logger
+│   │   └── route_logger.dart             # NavigatorObserver recording route stack
+│   └── notifications/
+│       └── local_notification_service.dart # Morning/night daily reminders (flutter_local_notifications)
 └── core/
-    └── lifecycle/                # Global lifecycle
-        └── sign_out_cleanup_registry.dart
+    ├── bindings/app_core_binding.dart    # Root Provider registration (SnackbarService, etc.)
+    ├── bootstrap/bootstrap.dart          # Startup initialization sequence
+    ├── env/app_env.dart                  # AppFlavor (dev / prod)
+    └── lifecycle/sign_out_cleanup_registry.dart # Ordered pre/post sign-out cleanup hooks
 ```
 
 ---
 
 ## 1. Universal Error Handling (`lib/services/fault/faults.dart`)
 
-Unbroken Mobile mandates the **`Fault` sealed class pattern** for all operations. Views and Cubits never deal with raw external SDK exceptions (`ClientException`, `HttpException`, etc.). All external exceptions are caught in DataProviders and converted to a typed `Fault`.
+Views and Cubits never handle raw SDK exceptions directly. Providers catch external errors and emit typed `Fault` subtypes:
 
-### The `Fault` Hierarchy
+| Fault Subtype | Origin |
+|---|---|
+| `FirebaseAuthFault` | Firebase Auth (`fromFirebaseAuthException`) |
+| `FirebaseFault` | Cloud Firestore (`fromFirebase`) |
+| `HttpFault` | `package:http` (`fromResponse`, `fromClientException`) |
+| `ExceptionFault` | `Exception` / `PlatformException` (extracts trimmed human-readable message) |
+| `ErrorFault` | Dart `Error` |
+| `UnknownFault` | Uncategorized fallback |
 
-| Fault Subtype | Origin | Factory Constructor / Usage |
-|---|---|---|
-| `HttpFault` | `package:http` Client | `HttpFault.fromResponse(response, st)` or `.fromClientException(ex, st)` |
-| `FirebaseFault` / `FirebaseAuthFault` | Firebase SDKs (if used) | `FirebaseFault.fromFirebase(ex, st)` |
-| `ExceptionFault` | General Dart exceptions | `ExceptionFault(ex, stackTrace)` |
-| `ErrorFault` | Dart runtime errors (`TypeError`, etc.) | `ErrorFault(err, stackTrace)` |
-| `UnknownFault` | Uncategorized errors | `UnknownFault(message, stackTrace)` |
-
-### DataProvider Invariant Rule
-
-Always wrap external SDK calls with `try / on ... catch` blocks in `<feature>_data_provider.dart`:
-
-```dart
-try {
-  final response = await BaseApi.get(endpoint);
-  return response;
-} on http.ClientException catch (e, st) {
-  throw HttpFault.fromClientException(e, st);
-} catch (e, st) {
-  if (e is Fault) rethrow;
-  throw UnknownFault(e.toString(), st);
-}
-```
-
-### Cubit State Consumption
-
-Cubits capture `Fault` instances and update asynchronous action states via `toFailed`:
-
-```dart
-try {
-  emit(state.copyWith(fetch: state.fetch.toLoading()));
-  final data = await FeatureRepo.ins.fetch();
-  emit(state.copyWith(fetch: state.fetch.toSuccess(data: data)));
-} on Fault catch (fault) {
-  emit(state.copyWith(fetch: state.fetch.toFailed(fault: fault)));
-}
-```
+Use `Fault.fromObjectAndStackTrace(e, st)` as the catch-all fallback in Cubits when an unknown exception slips past a provider.
 
 ---
 
 ## 2. Firestore Collections Registry (`lib/services/firebase/collections.dart`)
 
-**Rule: NEVER hardcode Firestore collection names or document subpaths as string literals** (e.g. `collection('users')` or `collection('habits')`). Always reference the centralized `Collections` constants or canonical path builders:
-
-```dart
-// CORRECT (Using Collection Constants)
-CollectionReference<Map<String, dynamic>> _userHabits(String uid) =>
-    _firestore
-        .collection(Collections.users)
-        .doc(uid)
-        .collection(Collections.habits);
-
-// CORRECT (Using Canonical Path Helpers)
-String docPath = Collections.habitDocPath(uid, habitId);
-String entryPath = Collections.entryDocPath(uid, habitId, logicalDayKey);
-
-// FORBIDDEN
-CollectionReference<Map<String, dynamic>> _userHabits(String uid) =>
-    _firestore.collection('users').doc(uid).collection('habits');
-```
+**Rule: NEVER hardcode Firestore collection strings.** Always use `Collections.*`:
+- `Collections.users` (`'users'`)
+- `Collections.habits`, `Collections.entries`, `Collections.focus`, `Collections.goalFolders`, `Collections.goals`, `Collections.settings`
+- `Collections.userDocumentId(email)` — normalizes authenticated email to lowercase trimmed canonical document ID (see [FIRESTORE_CONTRACT.md](FIRESTORE_CONTRACT.md)).
+- Path helpers: `userDocPath`, `habitsCollectionPath`, `habitDocPath`, `entriesCollectionPath`, `entryDocPath`, `focusCollectionPath`, `focusDocPath`, `goalFoldersCollectionPath`, `goalFolderDocPath`, `goalsCollectionPath`, `goalDocPath`.
 
 ---
 
-## 3. Infrastructure Firebase Configuration (`lib/services/firebase/firebase_config.dart`)
+## 3. Crashlytics, Logging & BLoC Observation
 
-Contains infrastructure-level Firebase configuration constants:
-- `FirebaseConfig.firestoreRegion`: Canonical datacenter region (`asia-south1`).
-- `FirebaseConfig.queryTimeout`: Standard 15-second remote operation timeout.
+- **`.appLog()`** (`lib/services/logging/app_log.dart`): Tagged, leveled console logging (`debug`, `info`, `warning`, `error`, `success`). Never use `print()`.
+- **`RouteLogger`** (`lib/services/logging/route_logger.dart`): Attached to `MaterialApp.navigatorObservers`; tracks route pushes/pops for crash breadcrumbs.
+- **`AppBlocObserver`** (`lib/services/logging/app_bloc_observer.dart`): Observes all Cubit errors globally and forwards uncaught failures to `EnhancedCrashlytics`.
+- **`EnhancedCrashlytics`** (`lib/services/firebase/crash/crashlytics.dart`): Records non-fatal/fatal events and binds/clears `userId` on auth transitions; safe no-op when uninitialized in unit tests.
 
 ---
 
-## 4. Sign-Out Lifecycle Cleanup (`lib/core/lifecycle/sign_out_cleanup_registry.dart`)
+## 4. Sync Tracking, Write Helper & Sign-Out Cleanup
 
-All domain cubits and cross-cutting caches must register a cleanup callback upon initialization:
-- `HabitsCubit`: Cancels `_habitsSub` and `_entriesSub`, resets to initial state.
-- `FocusCubit`: Cancels `_sub`, resets to initial state.
-- `SettingsCubit`: Cancels `_sub`, resets to initial state.
-- `CacheService`: Purges Tier 1 in-memory TTL, Tier 2 SharedPreferences sync keys, and Tier 3 SQLite persistence.
+- **`SyncStatusTracker.ins`**: Tracks Firestore snapshot metadata (`hasPendingWrites`, `isFromCache`) and connection errors to drive the Settings account sync indicator (`Connecting…`, `Synced to cloud`, `Offline (local cache)`).
+- **`FirestoreWriteHelper`**: Standardizes Firestore writes with consistent logging and error mapping.
+- **`SignOutCleanupRegistry.ins`**: Two-phase cleanup on sign-out:
+  1. **Pre-sign-out**: Cubits flush pending debounced writes (e.g., `FocusCubit`), cancel Firestore listeners, and emit `.def()` states.
+  2. **Post-sign-out**: `CacheService.ins.clearAll()` purges local sync metadata and Firestore persistence after `FirebaseAuth.signOut()`.
 
-When `AuthCubit.signOut()` runs, it calls `SignOutCleanupRegistry.ins.runAll()`, preventing cross-account state leakage.
+---
 
+## 5. Local Notifications (`LocalNotificationService`)
+
+- Singleton (`LocalNotificationService.ins`) with `@visibleForTesting` `.test()` seam.
+- Schedules daily morning task reminders (`09:00` default) and night habit reminders (`21:00` default) using `timezone` / `flutter_timezone`, gracefully falling back from exact alarms to inexact alarms when OS permission is restricted.

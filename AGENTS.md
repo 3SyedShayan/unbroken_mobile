@@ -18,8 +18,10 @@ This repository uses a **Documentation Context Harness**. Antigravity must follo
 | **Architecture** | [docs/architecture/FLUTTER.md](file:///Users/syed/Development/Flutter_Projects/unbroken_mobile/docs/architecture/FLUTTER.md) & [docs/architecture/OVERVIEW.md](file:///Users/syed/Development/Flutter_Projects/unbroken_mobile/docs/architecture/OVERVIEW.md) | Feature-first modular layers (views, viewmodel, repositories, models) |
 | **Services & Telemetry** | [docs/architecture/SERVICES.md](file:///Users/syed/Development/Flutter_Projects/unbroken_mobile/docs/architecture/SERVICES.md) | Universal Fault handling, Collections, .appLog(), RouteLogger, Cache, HTTP BaseApi, Alice |
 | **Caching & Sync** | [docs/architecture/CACHING.md](file:///Users/syed/Development/Flutter_Projects/unbroken_mobile/docs/architecture/CACHING.md) | Multi-tier caching, TTL cache, delta sync, offline resilience |
+| **Firestore Contract** | [docs/architecture/FIRESTORE_CONTRACT.md](file:///Users/syed/Development/Flutter_Projects/unbroken_mobile/docs/architecture/FIRESTORE_CONTRACT.md) | Cross-platform Firestore schemas, collections, and sync invariants |
 | **Code Generation** | [docs/tooling/HYGEN.md](file:///Users/syed/Development/Flutter_Projects/unbroken_mobile/docs/tooling/HYGEN.md) | Hygen scaffolding, build_runner, Freezed code-gen |
 | **Testing & Verification**| [docs/TESTING.md](file:///Users/syed/Development/Flutter_Projects/unbroken_mobile/docs/TESTING.md) | Test seams, widget test harness, mocks |
+| **Feature Checklists** | [docs/feat-checklist/INDEX.md](file:///Users/syed/Development/Flutter_Projects/unbroken_mobile/docs/feat-checklist/INDEX.md) | Domain flow & acceptance regression checklists |
 
 ---
 
@@ -141,7 +143,8 @@ Code is organized by business feature domain (`lib/features/core/<feature_name>/
 
 ## ✅ Pre-Completion Quality Gate
 Before declaring any task or feature complete:
-1. Run static analysis: `dart analyze` or `flutter analyze` to ensure zero warnings/errors.
-2. If new models, Freezed entities, or JSON serializable classes are modified, run `dart run build_runner build --delete-conflicting-outputs`.
-3. Verify zero barrel files were created or consumed, and no backward compatibility shims or deprecated fallbacks were introduced.
+1. Run static analysis and tests: `flutter analyze --no-pub && flutter test --no-pub` with zero warnings/errors or skipped assertions.
+2. If models, Freezed entities, or JSON serializable classes are modified, run `dart run build_runner build --delete-conflicting-outputs`.
+3. Verify architectural invariants: zero barrel files (`export '...'` under `lib/`), zero backward-compatibility shims or `@deprecated` fallbacks, and zero `Scaffold(` inside `lib/features/` (screens use `Screen` or render inside `HomeScreen`).
+4. Cross-check affected acceptance items in [docs/feat-checklist/INDEX.md](file:///Users/syed/Development/Flutter_Projects/unbroken_mobile/docs/feat-checklist/INDEX.md).
 

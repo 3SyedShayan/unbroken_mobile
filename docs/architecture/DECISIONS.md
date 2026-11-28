@@ -1,110 +1,83 @@
 # Architecture Decisions — Unbroken Mobile
 
-Lightweight ADR log. Each decision records what was chosen, why, and what it rules out.
+Lightweight ADR log recording what was chosen, why, and what it rules out.
 
 ---
 
-## ADR-001: Feature-First Organization with Modular Architecture
+## ADR-001: Feature-First Organization with Pragmatic Tiering
 
-**Decision:** The project uses a **Feature-First Architecture** (`lib/features/<feature_name>/`) with strict separation of concerns, tiered repository patterns, Equatable/Freezed domain models, short file naming, and pure screen composition within each feature module:
-- `lib/features/<feature>/views/<screen>/` for presentation (pure screen composition, part-file widgets, ephemeral state).
-- `lib/features/<feature>/repositories/` for domain data persistence, caching, and network abstraction.
-- `lib/features/<feature>/models/` for immutable domain entities (`<model>.dart` using `@freezed` / `Equatable`).
-- `lib/features/<feature>/viewmodel/` for business logic (`cubit.dart` and `state.dart` with `BlocState<T>`).
-- `lib/shared/widgets/` for cross-feature shared design system components.
-- `lib/services/` for global infrastructure (`services/fault/faults.dart`, `logging/`, `connectivity/`, `cache/`).
-
-Files use short, concise names (`cubit.dart`, `state.dart`, `<feature>_repo.dart`, `<entity>.dart`) rather than repetitive redundant prefixes.
-**Why:** Combines high modularity and self-containment with clear separation of concerns, rapid unit-testability, and zero UI-logic entanglement.
-**Rules out:** Monolithic global file dumping, raw SDK calls in views, GetX controllers, barrel files (all export aggregators), backward compatibility layers, or 1000-line god classes.
+**Decision:** Organize code by business feature under `lib/features/core/<feature>/` (domain features) and `lib/features/support/<feature>/` (utilities), with short file names (`cubit.dart`, `state.dart`, `<feature>_repo.dart`) and pure screen composition (`views/<screen>/`).
+**Why:** Keeps features modular, self-contained, and easy to navigate while avoiding artificial boilerplate on small support features.
+**Rules out:** Layer-first dumping (`lib/ui/screens/`, `lib/blocs/`, `lib/repos/`), 1000-line monolithic view files, GetX controllers.
 
 ---
 
-## ADR-002: Multi-Tier State Management — BLoC/Cubit for Domain, Riverpod for Global/Infrastructure Services, ChangeNotifier for Screen-Ephemeral
+## ADR-002: Multi-Tier State Management (BLoC/Cubit + Riverpod + `_ScreenState`)
 
 **Decision:**
-- **Domain Business State:** `flutter_bloc` (`Cubit` / `Bloc`) for domain logic and cross-feature business state using `BlocState<T>`.
-- **Global & Infrastructure Reactive State:** `flutter_riverpod` (`NotifierProvider`, `Notifier`) within the root `ProviderScope` for cross-cutting infrastructure services, overlays (e.g. `networkConnectivityProvider`), and reactive service bridges.
-- **Screen-Internal Ephemeral State:** `ChangeNotifier` via `_ScreenState` in `_state.dart` per screen (using `ChangeNotifierProvider<_ScreenState>` and `_ScreenState.s(context)`). Handles text editing controllers, focus nodes, form validation, and dispatches actions to Cubits.
-**Why:** Combines the strengths of BLoC for strictly predictable domain business logic with Riverpod for lightweight global state.
-**Rules out:** GetX (`GetxController`, `Rx`, `Get.put`, `Get.find`, `Obx` — completely eliminated), uncontrolled `setState`, and scattered ad-hoc controllers.
+- **Domain business state:** `flutter_bloc` (`Cubit`) with `BlocState<T>` and `.def()` constructors.
+- **Global/infrastructure reactive state:** `flutter_riverpod` (`NotifierProvider`) for connectivity overlays.
+- **Screen-internal ephemeral state:** `ChangeNotifier` via `_ScreenState` in `_state.dart` (`ChangeNotifierProvider<_ScreenState>` + `_ScreenState.s(context)`).
+**Why:** Clear boundary between ephemeral UI state (controllers, page/tab indexes, local filters), feature business logic, and app-wide infrastructure streams.
+**Rules out:** GetX (`GetxController`, `Rx`, `Obx`, `Get.find`), `StatefulWidget` screen/tab controllers, raw Firebase calls in views.
 
 ---
 
-## ADR-003: BlocState\<T\> as the Shared State Wrapper
+## ADR-003: `BlocState<T>` as the Unified Async Wrapper
 
-**Decision:** Every async action in a Cubit is a `BlocState<T>` field — no hand-rolled sealed state hierarchies.
-**Why:** Consistent transitions (`.toLoading()`, `.toSuccess()`, `.toFailed()`), boolean getters (`.isLoading`, `.isSuccess`, `.isFailed`), and `.when()` functional rendering across all cubits without boilerplate.
-**Rules out:** Per-cubit sealed class hierarchies (`UserLoading extends UserState`, etc.).
-
----
-
-## ADR-004: flutter_form_builder for All Forms
-
-**Decision:** All form screens use `flutter_form_builder` with custom wrapper widgets (`AppFormTextInput`, `AppFormDropdown`, etc.).
-**Why:** Declarative validation, built-in reset, `saveAndValidate()`, consistent field state management.
-**Rules out:** Hand-rolled form state, raw `TextEditingController` grids, `TextField` without `FormBuilderField`.
+**Decision:** Async actions on Cubit states are `BlocState<T>` fields (`toLoading()`, `toSuccess()`, `toFailed()`, `isLoading`, `isSuccess`, `isFailed`, `errorMessage`).
+**Rules out:** Per-cubit sealed state hierarchies (`HabitsLoading`, `HabitsLoaded`, etc.).
 
 ---
 
-## ADR-005: Private Widget Classes — Never Function Widgets
+## ADR-004: Private Widget Classes — Never Function Widgets
 
-**Decision:** All widget extraction must be a private class (`class _Foo extends StatelessWidget`), never a function returning a `Widget`.
-**Why:** Function widgets don't participate in Flutter's element tree correctly — they skip const constructors, prevent rebuild optimizations, and show poorly in DevTools.
-**Rules out:** `Widget _buildFoo() => ...`, helper functions returning `Widget`.
-
----
-
-## ADR-006: Freezed for Domain Data Models
-
-**Decision:** Domain data classes use `@freezed` with `const factory` constructors, `json_serializable`, and `fromJson`/`toJson` generation.
-**Why:** Guarantees immutability by default, generates clean `copyWith`, deep value equality, JSON serialization code, and concise data class definitions.
-**Rules out:** Mutable data classes, manual boilerplate `copyWith`/`props` duplication for new models.
+**Decision:** Every extracted widget must be a private class (`class _Header extends StatelessWidget`), never a helper method returning `Widget`.
+**Why:** Participates properly in Flutter's element tree, supports `const`, and avoids subtle rebuild/key issues.
 
 ---
 
-## ADR-007: Named Routes + String Extension Navigation
+## ADR-005: Freezed for Immutable Domain Models
 
-**Decision:** All navigation uses `AppRoutes.*` string constants. Navigation calls are made via String extensions (`.push()`, `.pushReplace()`, `.popUntil()`, etc.) that wrap standard `Navigator.*` functions.
-**Why:** Keeps call sites clean (`AppRoutes.home.push(context)` vs. `Navigator.pushNamed(context, '/home')`). String constants make route names refactor-safe. No heavy third-party router dependency.
-**Rules out:** GoRouter, auto_route, Beamer, raw `Navigator.pushNamed` string literals.
-
----
-
-## ADR-008: Map-Only at Repo Boundary
-
-**Decision:** Public functions on a `*Repo` class accept and return only `Map<String, dynamic>`, `List<Map<String, dynamic>>`, or primitives (`bool`, `int`, `String`, `double`, `void`). They MUST NOT return Dart model classes.
-**Why:** Decouples backend response shapes from cubits and models. Repositories stay swappable without touching business logic or state definitions.
-**Rules out:** Returning entity model instances directly from repos; importing domain models in repos.
+**Decision:** Domain entities (`AuthUser`, `Habit`, `Entry`, `DailyFocus`, `FocusItem`, `Goal`, `GoalFolder`, `DaySettings`) use `@freezed` + `json_serializable`.
+**Why:** Immutability, deep value equality, `copyWith`, and JSON serialization from one source of truth.
 
 ---
 
-## ADR-009: Sealed Fault Hierarchy for All Errors
+## ADR-006: Named Routes + String Extension Navigation
 
-**Decision:** All thrown errors use a subtype of `Fault` from `lib/services/fault/faults.dart`. Never `throw Exception(...)` or raw strings.
-**Why:** Typed faults give consistent `.message` access for UI display, structured logging, and pattern matching.
-**Rules out:** Raw exceptions, string throws, per-cubit ad-hoc error models.
-
----
-
-## ADR-010: Zero Barrel Files (Direct Explicit Imports Only)
-
-**Decision:** The project strictly prohibits barrel files (`export '...';`, `index.dart`, `<category>.dart` aggregators). Every Dart file must directly import the exact source file defining the needed symbols.
-**Why:**
-- Barrel files obscure the true dependency structure.
-- They dramatically increase the risk of accidental circular dependencies.
-- They bloat compiler and analyzer memory footprints and slow down incremental builds.
-- Direct explicit imports guarantee unambiguous, transparent dependencies that are easy to refactor and trace.
-**Rules out:** Creating or using barrel files, aggregator `index.dart` files, `models.dart` re-export files, `widgets.dart` re-export files.
+**Decision:** All route names are constants in `AppRoutes` (`lib/router/routes.dart`), invoked via `String` extensions (`.push(context)`, `.pushReplace(context)`, `.pushAndClear(context)`) or `onGenerateRoutes` (`FadeRoute`, `SlideUpRoute`).
+**Rules out:** Third-party routing frameworks or scattered inline route strings.
 
 ---
 
-## ADR-011: Zero Backward Compatibility Fallbacks
+## ADR-007: Sealed `Fault` Hierarchy for All Errors
 
-**Decision:** No backward compatibility layers, legacy wrappers, deprecated methods (`@deprecated`), compatibility aliases, or migration shims are permitted in the codebase. When an API, data model, route, or design token changes, all call sites across the application are refactored immediately and old code is removed in the same atomic change.
-**Why:**
-- Unbroken Mobile is an active greenfield mobile application, not a legacy public package.
-- Maintaining compatibility shims adds dead code, increases cognitive burden, and causes divergent coding conventions.
-- It ensures the codebase remains canonical, lean, and modern at all times.
-**Rules out:** `@deprecated` shims, forwarding methods, dual-signature APIs, legacy fallback branches, and obsolete code retained "just in case".
+**Decision:** All thrown/emitted errors use subtypes of `Fault` (`lib/services/fault/faults.dart`), never raw `Exception` or string throws.
 
+---
+
+## ADR-008: Map-Only Repository Boundary & `.test()` Seams (ADR-013 Alignment)
+
+**Decision:** Public repository methods accept and return `Map<String, dynamic>`, `List<Map<String, dynamic>>`, `Stream<...>`, or primitives — never domain model classes. Cubits convert raw maps via `Model.fromJson(raw)`. Every repository exposes `@visibleForTesting Repo.test()` and `@visibleForTesting static set ins(...)`.
+**Rules out:** Importing `models/` inside `repositories/*_repo.dart`, returning Freezed models from repos.
+
+---
+
+## ADR-009: Bounded History Windows + Two-Phase Sign-Out Cleanup
+
+**Decision:** High-volume Firestore subcollections (`entries`, `focus`) use bounded hot streams (`FirebaseConfig.hotWindowDays`) plus on-demand cold month queries cached by `CacheService` TTL. Sign-out runs pre-sign-out listener/write flushes before `FirebaseAuth.signOut()` and post-sign-out cache purge.
+**Rules out:** Unbounded full-history Firestore snapshot listeners.
+
+---
+
+## ADR-010: Canonical Email Document IDs (`users/{email}`)
+
+**Decision:** User documents in Cloud Firestore use normalized lowercase trimmed email (`Collections.userDocumentId(email)`) as the canonical document ID to interoperate seamlessly with the macOS Swift client (`unbroken`), with `CloudUidToEmailMigrator` handling legacy UID-keyed documents.
+**Rules out:** Divergent UID-only document keys that break cross-platform sync.
+
+---
+
+## ADR-011: Zero Barrel Files & Zero Backward Compatibility
+
+**Decision:** Never create or import barrel files (`export '...'` aggregators, `index.dart`, `models.dart`). Never retain `@deprecated` wrappers, legacy shims, or dual-compatibility fallbacks — migrate all call sites atomically.
