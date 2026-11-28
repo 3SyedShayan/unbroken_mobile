@@ -11,6 +11,11 @@ class SettingsState extends Equatable {
     required this.update,
   });
 
+  SettingsState.def()
+      : settings = const DaySettings(),
+        fetch = BlocState<DaySettings>(),
+        update = BlocState<void>();
+
   SettingsState copyWith({
     DaySettings? settings,
     BlocState<DaySettings>? fetch,

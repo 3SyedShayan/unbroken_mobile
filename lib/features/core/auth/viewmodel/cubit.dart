@@ -23,10 +23,7 @@ class AuthCubit extends Cubit<AuthState> {
 
   AuthCubit({AuthRepo? repo})
       : _repo = repo ?? AuthRepo.ins,
-        super(AuthState(
-          login: BlocState<AuthUser>(),
-          signOut: BlocState<void>(),
-        )) {
+        super(AuthState.def()) {
     _init();
   }
 

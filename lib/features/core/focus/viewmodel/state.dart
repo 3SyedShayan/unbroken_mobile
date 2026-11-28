@@ -11,6 +11,11 @@ class FocusState extends Equatable {
     required this.action,
   });
 
+  FocusState.def()
+      : focusList = const [],
+        fetch = BlocState<List<DailyFocus>>(),
+        action = BlocState<void>();
+
   FocusState copyWith({
     List<DailyFocus>? focusList,
     BlocState<List<DailyFocus>>? fetch,

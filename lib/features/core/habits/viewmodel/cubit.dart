@@ -43,9 +43,7 @@ class HabitsCubit extends Cubit<HabitsState> {
   HabitsCubit({HabitsRepo? repo, CacheService? cacheService})
     : _repo = repo ?? HabitsRepo.ins,
       _cacheService = cacheService ?? CacheService.ins,
-      super(
-        HabitsState(fetch: BlocState<List<Habit>>(), action: BlocState<void>()),
-      ) {
+      super(HabitsState.def()) {
     SignOutCleanupRegistry.ins.register(_clearOnSignOut);
   }
 
@@ -62,9 +60,7 @@ class HabitsCubit extends Cubit<HabitsState> {
     _loadedColdMonths.clear();
     _inFlightColdMonths.clear();
     if (!isClosed) {
-      emit(
-        HabitsState(fetch: BlocState<List<Habit>>(), action: BlocState<void>()),
-      );
+      emit(HabitsState.def());
     }
   }
 

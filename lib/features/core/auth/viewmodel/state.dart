@@ -25,6 +25,12 @@ class AuthState extends Equatable {
     required this.signOut,
   });
 
+  AuthState.def()
+      : user = null,
+        syncState = SyncState.connecting,
+        login = BlocState<AuthUser>(),
+        signOut = BlocState<void>();
+
   bool get isAuthenticated => user != null;
 
   AuthState copyWith({

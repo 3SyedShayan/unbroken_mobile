@@ -13,6 +13,12 @@ class HabitsState extends Equatable {
     required this.action,
   });
 
+  HabitsState.def()
+      : habits = const [],
+        entries = const [],
+        fetch = BlocState<List<Habit>>(),
+        action = BlocState<void>();
+
   HabitsState copyWith({
     List<Habit>? habits,
     List<Entry>? entries,

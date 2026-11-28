@@ -15,6 +15,13 @@ class GoalsState extends Equatable {
     required this.action,
   });
 
+  GoalsState.def()
+      : folders = const [],
+        goals = const [],
+        selectedFolderId = null,
+        fetch = BlocState<List<GoalFolder>>(),
+        action = BlocState<void>();
+
   GoalsState copyWith({
     List<GoalFolder>? folders,
     List<Goal>? goals,

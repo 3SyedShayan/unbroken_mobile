@@ -51,15 +51,10 @@ class FocusCubit extends Cubit<FocusState> {
     FocusRepo? repo,
     CacheService? cacheService,
     Duration textDebounceDuration = const Duration(milliseconds: 750),
-  })  : _repo = repo ?? FocusRepo.ins,
-        _cacheService = cacheService ?? CacheService.ins,
-        _textDebounceDuration = textDebounceDuration,
-        super(
-          FocusState(
-            fetch: BlocState<List<DailyFocus>>(),
-            action: BlocState<void>(),
-          ),
-        ) {
+  }) : _repo = repo ?? FocusRepo.ins,
+       _cacheService = cacheService ?? CacheService.ins,
+       _textDebounceDuration = textDebounceDuration,
+       super(FocusState.def()) {
     SignOutCleanupRegistry.ins.register(_clearOnSignOut);
   }
 
@@ -81,12 +76,7 @@ class FocusCubit extends Cubit<FocusState> {
     _lastRolloverDayKey = null;
     _pendingRollover = null;
     if (!isClosed) {
-      emit(
-        FocusState(
-          fetch: BlocState<List<DailyFocus>>(),
-          action: BlocState<void>(),
-        ),
-      );
+      emit(FocusState.def());
     }
   }
 
@@ -117,7 +107,8 @@ class FocusCubit extends Cubit<FocusState> {
       final lastSync = await _cacheService.getLastSearchTime(syncKey);
       final preferCache =
           lastSync != null &&
-          DateTime.now().difference(lastSync) < FirebaseConfig.coldMonthCacheTtl;
+          DateTime.now().difference(lastSync) <
+              FirebaseConfig.coldMonthCacheTtl;
 
       final rawList = await _repo.fetchFocusRange(
         uid,
@@ -618,11 +609,10 @@ class FocusCubit extends Cubit<FocusState> {
         ..add(updated);
     } else {
       final monthKey = HistoryWindowHelper.monthKeyForDayKey(dayKey);
-      _coldFocusByMonth[monthKey] = List<DailyFocus>.from(
-        _coldFocusByMonth[monthKey] ?? const [],
-      )
-        ..removeWhere((f) => f.logicalDayKey == dayKey)
-        ..add(updated);
+      _coldFocusByMonth[monthKey] =
+          List<DailyFocus>.from(_coldFocusByMonth[monthKey] ?? const [])
+            ..removeWhere((f) => f.logicalDayKey == dayKey)
+            ..add(updated);
     }
     _emitMergedFocus();
   }

@@ -26,10 +26,7 @@ class GoalsCubit extends Cubit<GoalsState> {
 
   GoalsCubit({GoalsRepo? repo})
       : _repo = repo ?? GoalsRepo.ins,
-        super(GoalsState(
-          fetch: BlocState<List<GoalFolder>>(),
-          action: BlocState<void>(),
-        )) {
+        super(GoalsState.def()) {
     SignOutCleanupRegistry.ins.register(_clearOnSignOut);
   }
 
@@ -40,10 +37,7 @@ class GoalsCubit extends Cubit<GoalsState> {
     _goalsSub = null;
     _currentUid = null;
     if (!isClosed) {
-      emit(GoalsState(
-        fetch: BlocState<List<GoalFolder>>(),
-        action: BlocState<void>(),
-      ));
+      emit(GoalsState.def());
     }
   }
 

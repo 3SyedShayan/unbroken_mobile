@@ -24,11 +24,7 @@ class SettingsCubit extends Cubit<SettingsState> {
 
   SettingsCubit({SettingsRepo? repo})
       : _repo = repo ?? SettingsRepo.ins,
-        super(SettingsState(
-          settings: const DaySettings(),
-          fetch: BlocState<DaySettings>(),
-          update: BlocState<void>(),
-        )) {
+        super(SettingsState.def()) {
     SignOutCleanupRegistry.ins.register(_clearOnSignOut);
     loadLocal();
   }
@@ -39,11 +35,7 @@ class SettingsCubit extends Cubit<SettingsState> {
     _currentUid = null;
     _loadLocalFuture = null;
     if (!isClosed) {
-      emit(SettingsState(
-        settings: const DaySettings(),
-        fetch: BlocState<DaySettings>(),
-        update: BlocState<void>(),
-      ));
+      emit(SettingsState.def());
     }
     try {
       await _repo.clearLocalPreferences();
