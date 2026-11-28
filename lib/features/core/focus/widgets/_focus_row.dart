@@ -133,7 +133,7 @@ class _FocusRowState extends State<_FocusRow> {
               hintStyle: AppText.b1.cl(AppTheme.c.subText.withValues(alpha: 0.6)),
               border: InputBorder.none,
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 4),
+              contentPadding: Space.v.t04,
             ),
             onChanged: (text) => widget.onTextChanged(text, false),
             onSubmitted: (text) {
@@ -150,7 +150,7 @@ class _FocusRowState extends State<_FocusRow> {
             },
             behavior: HitTestBehavior.opaque,
             child: Padding(
-              padding: const EdgeInsets.all(4),
+              padding: Space.a.t04,
               child: Icon(Icons.close, size: 14, color: AppTheme.c.subText),
             ),
           ),

@@ -171,7 +171,7 @@ class _AddTaskRow extends StatelessWidget {
               ),
               border: InputBorder.none,
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 4),
+              contentPadding: Space.v.t04,
             ),
             onSubmitted: (_) => _submitIfValid(),
           ),
@@ -186,7 +186,7 @@ class _AddTaskRow extends StatelessWidget {
                 size: 18,
                 color: AppTheme.c.accent,
               ),
-              padding: const EdgeInsets.all(4),
+              padding: Space.a.t04,
               constraints: const BoxConstraints(),
               onPressed: _submitIfValid,
             );

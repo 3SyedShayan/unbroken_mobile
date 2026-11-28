@@ -83,7 +83,7 @@ class _HabitReorderSheetState extends State<HabitReorderSheet> {
 
             return Container(
               key: ValueKey(habit.id),
-              margin: const EdgeInsets.only(bottom: 8),
+              margin: Space.b.t08,
               padding: Space.sym(12, 10),
               decoration: BoxDecoration(
                 color: AppTheme.c.specBackground,
@@ -105,7 +105,7 @@ class _HabitReorderSheetState extends State<HabitReorderSheet> {
                   ReorderableDragStartListener(
                     index: index,
                     child: Padding(
-                      padding: const EdgeInsets.all(4),
+                      padding: Space.a.t04,
                       child: Icon(
                         Icons.drag_handle_rounded,
                         color: AppTheme.c.subText,

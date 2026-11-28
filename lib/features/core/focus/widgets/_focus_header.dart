@@ -41,10 +41,7 @@ class _FocusHeader extends StatelessWidget {
                 onTap: onPullFromGoals,
                 behavior: HitTestBehavior.opaque,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
+                  padding: Space.sym(8, 4),
                   decoration: BoxDecoration(
                     color: AppTheme.c.accent.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
@@ -57,7 +54,7 @@ class _FocusHeader extends StatelessWidget {
                         size: 13,
                         color: AppTheme.c.accent,
                       ),
-                      const SizedBox(width: 4),
+                      Space.x.t04,
                       Text(
                         'From Goals',
                         style: AppText.l1b.cl(AppTheme.c.accent),

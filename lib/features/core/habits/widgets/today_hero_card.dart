@@ -54,7 +54,7 @@ class TodayHeroCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                padding: Space.sym(8, 2),
                 decoration: BoxDecoration(
                   color: badgeColor.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(8),
@@ -158,7 +158,7 @@ class _BreakdownChip extends StatelessWidget {
   Widget build(BuildContext context) {
     App.init(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: Space.sym(8, 3),
       decoration: BoxDecoration(
         color: isDone
             ? AppTheme.c.success.withValues(alpha: 0.12)
@@ -247,7 +247,7 @@ class _PlanningHeroCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                padding: Space.sym(8, 2),
                 decoration: BoxDecoration(
                   color: AppTheme.c.accent.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(8),
@@ -328,7 +328,7 @@ class _PlanningStrip extends StatelessWidget {
               onTap: onReopenToday,
               behavior: HitTestBehavior.opaque,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: Space.sym(8, 3),
                 decoration: BoxDecoration(
                   color: AppTheme.c.specBackground,
                   borderRadius: BorderRadius.circular(6),

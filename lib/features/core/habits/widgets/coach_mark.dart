@@ -71,7 +71,7 @@ class _CoachMarkState extends State<CoachMark>
             ),
           ),
           Padding(
-            padding: const EdgeInsets.only(right: 14),
+            padding: Space.only(0, 14, 0, 0),
             child: CustomPaint(
               size: const Size(12, 6),
               painter: _DownTrianglePainter(color: AppTheme.c.accent),

@@ -233,7 +233,7 @@ class _PullGoalRow extends StatelessWidget {
             onTap: disabled ? null : onTap,
             behavior: HitTestBehavior.opaque,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: Space.sym(10, 5),
               decoration: BoxDecoration(
                 color: isFull && !inToday
                     ? AppTheme.c.subBackground

@@ -24,7 +24,7 @@ class MiniGrid extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var i = 0; i < done.length; i++) ...[
-          if (i > 0) const SizedBox(width: cellGap),
+          if (i > 0) Space.xf(cellGap),
           AnimatedContainer(
             duration: AppProps.fast,
             curve: Curves.easeOutCubic,

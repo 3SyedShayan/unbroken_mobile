@@ -174,7 +174,7 @@ class _GoalMetadataRow extends StatelessWidget {
       children: [
         if (dateBadge != null && dateColor != null)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            padding: Space.sym(6, 2),
             decoration: BoxDecoration(
               color: dateColor.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(5),
@@ -189,7 +189,7 @@ class _GoalMetadataRow extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.notes_rounded, size: 12, color: AppTheme.c.subText),
-              const SizedBox(width: 3),
+              Space.xf(3),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 150),
                 child: Text(
@@ -229,7 +229,7 @@ class _TodayActionPill extends StatelessWidget {
       onTap: isInToday ? null : onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: Space.sym(8, 4),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(8),

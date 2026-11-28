@@ -129,7 +129,7 @@ class _HabitRowCardState extends State<HabitRowCard> {
                                     '🔥',
                                     style: TextStyle(fontSize: 10),
                                   ),
-                                  const SizedBox(width: 2),
+                                  Space.xf(2),
                                 ],
                                 AnimatedSwitcher(
                                   duration: AppProps.fast,
