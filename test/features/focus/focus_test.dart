@@ -24,6 +24,23 @@ class _MockFocusRepo extends FocusRepo {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> fetchFocusRange(
+    String uid, {
+    required String startKey,
+    required String endKeyExclusive,
+    bool preferCache = false,
+  }) async {
+    final result = <Map<String, dynamic>>[];
+    for (final entry in savedData.entries) {
+      if (entry.key.compareTo(startKey) >= 0 &&
+          entry.key.compareTo(endKeyExclusive) < 0) {
+        result.add(entry.value);
+      }
+    }
+    return result;
+  }
+
+  @override
   Future<void> upsertFocus(
     String uid,
     String logicalDayKey,
@@ -222,6 +239,147 @@ void main() {
       expect(results.length, 1);
       expect(results.first.totalCount, 1);
       expect(results.first.dayKey, '2026-11-17');
+    });
+
+    test('writes tasks to tomorrow when earlyEndedDayKey matches today', () async {
+      final earlySettings = settings.copyWith(earlyEndedDayKey: '2026-11-17');
+      await cubit.addTask(
+        text: 'Tomorrow task',
+        asOf: asOf,
+        settings: earlySettings,
+      );
+
+      expect(cubit.state.focusForDay('2026-11-17').itemsList, isEmpty);
+      final tomorrowItems = cubit.state.focusForDay('2026-11-18').itemsList;
+      expect(tomorrowItems.length, 1);
+      expect(tomorrowItems.first.text, 'Tomorrow task');
+      expect(repo.savedData['2026-11-18'], isNotNull);
+    });
+
+    test('applyRolloverIfEnabled skips while day is ended early', () async {
+      await cubit.addTask(
+        text: 'Yesterday unfinished',
+        asOf: DateTime(2026, 11, 16, 12, 0),
+        settings: settings,
+      );
+      final earlySettings = settings.copyWith(
+        rolloverTasks: true,
+        earlyEndedDayKey: '2026-11-17',
+      );
+      await cubit.applyRolloverIfEnabled(
+        asOf: asOf,
+        settings: earlySettings,
+      );
+
+      expect(cubit.state.focusForDay('2026-11-17').itemsList, isEmpty);
+      expect(cubit.state.focusForDay('2026-11-18').itemsList, isEmpty);
+    });
+
+    test('carryOverUnfinishedTasks copies only unfinished unique tasks up to maxTasks', () async {
+      await cubit.addTask(text: 'Done Task', asOf: asOf, settings: settings);
+      await cubit.toggleSlot(index: 0, asOf: asOf, settings: settings);
+      await cubit.addTask(text: 'Unfinished A', asOf: asOf, settings: settings);
+      await cubit.addTask(text: 'Unfinished B', asOf: asOf, settings: settings);
+
+      final earlySettings = settings.copyWith(earlyEndedDayKey: '2026-11-17');
+      await cubit.addTask(
+        text: 'unfinished a',
+        asOf: asOf,
+        settings: earlySettings,
+      );
+
+      await cubit.carryOverUnfinishedTasks(
+        fromDayKey: '2026-11-17',
+        toDayKey: '2026-11-18',
+      );
+
+      final tomorrowTexts = cubit.state
+          .focusForDay('2026-11-18')
+          .itemsList
+          .map((e) => e.text)
+          .toList();
+      expect(tomorrowTexts, ['unfinished a', 'Unfinished B']);
+    });
+
+    test('preparePendingForDay flushes pending text edits before deleting another task so edits are not lost', () async {
+      await cubit.addTask(text: 'Task 1', asOf: asOf, settings: settings);
+      await cubit.addTask(text: 'Task 2', asOf: asOf, settings: settings);
+      await cubit.addTask(text: 'Task 3', asOf: asOf, settings: settings);
+
+      // Edit Task 1 (debounce pending)
+      await cubit.updateSlotText(
+        index: 0,
+        text: 'Task 1 Edited',
+        asOf: asOf,
+        settings: settings,
+      );
+
+      // Delete Task 3 (index 2) - should prepare and flush pending edit for Task 1
+      await cubit.deleteTask(index: 2, asOf: asOf, settings: settings);
+
+      final focus = cubit.state.focusForDay('2026-11-17');
+      final items = focus.itemsList;
+      expect(items.length, 2);
+      expect(items[0].text, 'Task 1 Edited');
+      expect(items[1].text, 'Task 2');
+
+      // Verify remote saved data preserved the edited text and removed deleted task
+      final savedSlots = repo.savedData['2026-11-17']?['slots'] as Map<String, dynamic>?;
+      expect(savedSlots?['0']?['text'], 'Task 1 Edited');
+      expect(savedSlots?['1']?['text'], 'Task 2');
+      expect(savedSlots?['2'], isNull);
+    });
+
+    test('applyRolloverIfEnabled carries over yesterday\'s edited and remaining tasks without deleted tasks', () async {
+      final yesterday = DateTime(2026, 11, 16, 12, 0);
+      final today = DateTime(2026, 11, 17, 12, 0);
+
+      // Set up yesterday with 3 tasks
+      await cubit.addTask(text: 'Task A', asOf: yesterday, settings: settings);
+      await cubit.addTask(text: 'Task B', asOf: yesterday, settings: settings);
+      await cubit.addTask(text: 'Task C', asOf: yesterday, settings: settings);
+
+      // Edit Task A, complete Task B, delete Task C yesterday
+      await cubit.updateSlotText(
+        index: 0,
+        text: 'Task A (refined)',
+        asOf: yesterday,
+        settings: settings,
+      );
+      await cubit.flushPendingCommits();
+      await cubit.toggleSlot(index: 1, asOf: yesterday, settings: settings);
+      await cubit.deleteTask(index: 2, asOf: yesterday, settings: settings);
+
+      // Run rollover on today
+      final rolloverSettings = settings.copyWith(rolloverTasks: true);
+      await cubit.applyRolloverIfEnabled(asOf: today, settings: rolloverSettings);
+
+      // Today should ONLY have 'Task A (refined)'
+      final todayFocus = cubit.state.focusForDay('2026-11-17');
+      final todayItems = todayFocus.itemsList;
+      expect(todayItems.length, 1);
+      expect(todayItems.first.text, 'Task A (refined)');
+      expect(todayItems.first.done, isFalse);
+
+      // Remote today should match
+      final todaySavedSlots = repo.savedData['2026-11-17']?['slots'] as Map<String, dynamic>?;
+      expect(todaySavedSlots?['0']?['text'], 'Task A (refined)');
+      expect(todaySavedSlots?['1'], isNull);
+    });
+
+    test('applyRolloverIfEnabled does not overwrite existing tasks for today', () async {
+      final yesterday = DateTime(2026, 11, 16, 12, 0);
+      final today = DateTime(2026, 11, 17, 12, 0);
+
+      await cubit.addTask(text: 'Yesterday Task', asOf: yesterday, settings: settings);
+      await cubit.addTask(text: 'Today Existing Task', asOf: today, settings: settings);
+
+      final rolloverSettings = settings.copyWith(rolloverTasks: true);
+      await cubit.applyRolloverIfEnabled(asOf: today, settings: rolloverSettings);
+
+      final todayItems = cubit.state.focusForDay('2026-11-17').itemsList;
+      expect(todayItems.length, 1);
+      expect(todayItems.first.text, 'Today Existing Task');
     });
   });
 

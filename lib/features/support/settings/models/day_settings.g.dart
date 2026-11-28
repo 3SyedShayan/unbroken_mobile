@@ -26,6 +26,8 @@ _DaySettings _$DaySettingsFromJson(Map<String, dynamic> json) => _DaySettings(
   nightReminderEnabled: json['nightReminderEnabled'] as bool? ?? false,
   nightReminderTime: json['nightReminderTime'] as String? ?? '21:00',
   progressRange: json['progressRange'] as String? ?? '1m',
+  themeMode: json['themeMode'] as String? ?? 'system',
+  earlyEndedDayKey: json['earlyEndedDayKey'] as String?,
   schemaVersion: (json['schemaVersion'] as num?)?.toInt() ?? 1,
   updatedAt: json['updatedAt'] == null
       ? null
@@ -49,6 +51,8 @@ Map<String, dynamic> _$DaySettingsToJson(_DaySettings instance) =>
       'nightReminderEnabled': instance.nightReminderEnabled,
       'nightReminderTime': instance.nightReminderTime,
       'progressRange': instance.progressRange,
+      'themeMode': instance.themeMode,
+      'earlyEndedDayKey': instance.earlyEndedDayKey,
       'schemaVersion': instance.schemaVersion,
       'updatedAt': instance.updatedAt?.toIso8601String(),
     };

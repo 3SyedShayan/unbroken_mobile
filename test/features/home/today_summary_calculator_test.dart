@@ -103,5 +103,35 @@ void main() {
       expect(summary.atRiskCountdownLabel, '1h 30m left to stay unbroken');
       expect(summary.greeting, 'Protect your streak');
     });
+
+    test('returns calm planning summary when day is ended early', () {
+      final now = DateTime(2026, 11, 23, 21, 0);
+      final earlySettings = settings.copyWith(earlyEndedDayKey: '2026-11-23');
+
+      final emptyTomorrow = TodaySummaryCalculator.compute(
+        activeHabits: [h1, h2],
+        entries: const [],
+        todayTasks: const [],
+        now: now,
+        settings: earlySettings,
+      );
+      expect(emptyTomorrow.isPlanningTomorrow, isTrue);
+      expect(emptyTomorrow.isAtRisk, isFalse);
+      expect(emptyTomorrow.atRiskCountdownLabel, isNull);
+      expect(emptyTomorrow.isUnbroken, isFalse);
+      expect(emptyTomorrow.habitsCompleted, 0);
+      expect(emptyTomorrow.greeting, 'Plan for tomorrow');
+
+      final plannedTomorrow = TodaySummaryCalculator.compute(
+        activeHabits: [h1, h2],
+        entries: const [],
+        todayTasks: const [FocusItem(id: 's0', text: 'Morning run', done: false)],
+        now: now,
+        settings: earlySettings,
+      );
+      expect(plannedTomorrow.isPlanningTomorrow, isTrue);
+      expect(plannedTomorrow.tasksTotal, 1);
+      expect(plannedTomorrow.greeting, 'Tomorrow is taking shape');
+    });
   });
 }

@@ -218,7 +218,14 @@ class FocusCubit extends Cubit<FocusState> {
             }
             _hotFocus = list;
             _hasInitialSnapshot = true;
-            _emitMergedFocus(markFetchSuccess: true);
+            if (_pendingTextCommit != null) {
+              _applyOptimisticFocus(
+                dayKey: _pendingTextCommit!.dayKey,
+                items: _pendingTextCommit!.items,
+              );
+            } else {
+              _emitMergedFocus(markFetchSuccess: true);
+            }
 
             final pendingRollover = _pendingRollover;
             if (pendingRollover != null) {
@@ -295,7 +302,7 @@ class FocusCubit extends Cubit<FocusState> {
     required DateTime asOf,
     required DaySettings settings,
   }) async {
-    final dayKey = settings.logicalDayKey(asOf);
+    final dayKey = settings.activeDayKey(asOf);
     await _preparePendingForDay(dayKey);
 
     final current = state.focusForDay(dayKey);
@@ -333,7 +340,7 @@ class FocusCubit extends Cubit<FocusState> {
     bool pruneEmpty = true,
   }) async {
     if (_currentUid == null) return;
-    final dayKey = settings.logicalDayKey(asOf);
+    final dayKey = settings.activeDayKey(asOf);
     if (_pendingTextCommit != null && _pendingTextCommit!.dayKey != dayKey) {
       await flushPendingCommits();
     }
@@ -366,7 +373,7 @@ class FocusCubit extends Cubit<FocusState> {
     required DaySettings settings,
   }) async {
     if (item.text.trim().isEmpty) return;
-    final dayKey = settings.logicalDayKey(asOf);
+    final dayKey = settings.activeDayKey(asOf);
     await _preparePendingForDay(dayKey);
 
     final current = state.focusForDay(dayKey);
@@ -387,13 +394,7 @@ class FocusCubit extends Cubit<FocusState> {
   }
 
   Future<void> _preparePendingForDay(String dayKey) async {
-    final pending = _pendingTextCommit;
-    if (pending == null) return;
-    if (pending.dayKey == dayKey) {
-      _textDebounceTimer?.cancel();
-      _textDebounceTimer = null;
-      _pendingTextCommit = null;
-    } else {
+    if (_pendingTextCommit != null) {
       await flushPendingCommits();
     }
   }
@@ -403,7 +404,7 @@ class FocusCubit extends Cubit<FocusState> {
     required DateTime asOf,
     required DaySettings settings,
   }) async {
-    final dayKey = settings.logicalDayKey(asOf);
+    final dayKey = settings.activeDayKey(asOf);
     await _preparePendingForDay(dayKey);
 
     final current = state.focusForDay(dayKey);
@@ -428,7 +429,7 @@ class FocusCubit extends Cubit<FocusState> {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
 
-    final dayKey = settings.logicalDayKey(asOf);
+    final dayKey = settings.activeDayKey(asOf);
     await _preparePendingForDay(dayKey);
 
     final current = state.focusForDay(dayKey);
@@ -452,7 +453,11 @@ class FocusCubit extends Cubit<FocusState> {
     required DateTime asOf,
     required DaySettings settings,
   }) async {
-    if (!settings.rolloverTasks || _currentUid == null) return;
+    if (!settings.rolloverTasks ||
+        _currentUid == null ||
+        settings.isDayEndedEarly(asOf)) {
+      return;
+    }
     if (!_hasInitialSnapshot) {
       _pendingRollover = (asOf: asOf, settings: settings);
       return;
@@ -464,15 +469,22 @@ class FocusCubit extends Cubit<FocusState> {
     required DateTime asOf,
     required DaySettings settings,
   }) async {
-    if (!settings.rolloverTasks || _currentUid == null) return;
+    final uid = _currentUid;
+    if (!settings.rolloverTasks ||
+        uid == null ||
+        settings.isDayEndedEarly(asOf)) {
+      return;
+    }
     final todayKey = settings.logicalDayKey(asOf);
     if (_lastRolloverDayKey == todayKey) return;
-    _lastRolloverDayKey = todayKey;
 
     final currentToday = state.focusForDay(todayKey);
 
     // If today already has tasks written, do not overwrite
-    if (currentToday.itemsList.isNotEmpty) return;
+    if (currentToday.itemsList.isNotEmpty) {
+      _lastRolloverDayKey = todayKey;
+      return;
+    }
 
     final todayLogical = settings.logicalDay(asOf);
     final yesterday = DateTime(
@@ -481,19 +493,91 @@ class FocusCubit extends Cubit<FocusState> {
       todayLogical.day - 1,
     );
     final yesterdayKey = DaySettings.dayKey(yesterday);
-    final yesterdayFocus = state.focusForDay(yesterdayKey);
+
+    // Prefer fresh server fetch for yesterday to avoid rolling over stale disk cache
+    DailyFocus? freshYesterdayFocus;
+    try {
+      final fetched = await _repo.fetchFocusRange(
+        uid,
+        startKey: yesterdayKey,
+        endKeyExclusive: todayKey,
+        preferCache: false,
+      );
+      for (final m in fetched) {
+        final key = m['logicalDayKey'] ?? '';
+        if (key == yesterdayKey) {
+          freshYesterdayFocus = DailyFocus.fromJson(m);
+          break;
+        }
+      }
+    } catch (_) {
+      // Offline fallback: rely on state.focusForDay
+    }
+
+    final yesterdayFocus =
+        freshYesterdayFocus ?? state.focusForDay(yesterdayKey);
     final unfinished = yesterdayFocus.itemsList
         .where((it) => !it.done && it.text.trim().isNotEmpty)
         .toList();
 
-    if (unfinished.isEmpty) return;
+    if (unfinished.isEmpty) {
+      _lastRolloverDayKey = todayKey;
+      return;
+    }
 
+    _lastRolloverDayKey = todayKey;
     final newItems = <FocusItem>[];
     for (var i = 0; i < unfinished.length && i < maxTasks; i++) {
       newItems.add(FocusItem(id: 's$i', text: unfinished[i].text, done: false));
     }
 
     await _commitItems(dayKey: todayKey, items: newItems);
+  }
+
+  Future<void> carryOverUnfinishedTasks({
+    required String fromDayKey,
+    required String toDayKey,
+  }) async {
+    if (_currentUid == null || fromDayKey == toDayKey) return;
+    await flushPendingCommits();
+
+    final unfinished = state
+        .focusForDay(fromDayKey)
+        .itemsList
+        .where((it) => !it.done && it.text.trim().isNotEmpty)
+        .toList();
+    if (unfinished.isEmpty) return;
+
+    final items = List<FocusItem>.from(state.focusForDay(toDayKey).itemsList);
+    if (items.length >= maxTasks) return;
+
+    final existingLower = items
+        .map((it) => it.text.trim().toLowerCase())
+        .toSet();
+    final baseTimestamp = DateTime.now().millisecondsSinceEpoch;
+    var added = false;
+
+    for (var i = 0; i < unfinished.length && items.length < maxTasks; i++) {
+      final taskText = unfinished[i].text.trim();
+      final lower = taskText.toLowerCase();
+      if (existingLower.contains(lower)) continue;
+      existingLower.add(lower);
+      final safeText = taskText.length > 300
+          ? taskText.substring(0, 300)
+          : taskText;
+      items.add(
+        FocusItem(
+          id: 's${items.length}_${baseTimestamp}_$i',
+          text: safeText,
+          done: false,
+        ),
+      );
+      added = true;
+    }
+
+    if (added) {
+      await _commitItems(dayKey: toDayKey, items: items);
+    }
   }
 
   void _applyOptimisticFocus({

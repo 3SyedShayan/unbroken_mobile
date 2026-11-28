@@ -15,6 +15,7 @@ class TodaySummary {
   final bool isAtRisk;
   final String? atRiskCountdownLabel;
   final String greeting;
+  final bool isPlanningTomorrow;
 
   const TodaySummary({
     required this.habitsCompleted,
@@ -27,6 +28,7 @@ class TodaySummary {
     required this.isAtRisk,
     required this.atRiskCountdownLabel,
     required this.greeting,
+    this.isPlanningTomorrow = false,
   });
 }
 
@@ -38,21 +40,40 @@ abstract class TodaySummaryCalculator {
     required DateTime now,
     required DaySettings settings,
   }) {
+    final isPlanningTomorrow = settings.isDayEndedEarly(now);
+    final validTasks =
+        todayTasks.where((it) => it.text.trim().isNotEmpty).toList();
+    final tasksTotal = validTasks.length;
+    final tasksCompleted = validTasks.where((it) => it.done).length;
+    final habitsTotal = activeHabits.length;
+
+    if (isPlanningTomorrow) {
+      final greeting =
+          tasksTotal > 0 ? 'Tomorrow is taking shape' : 'Plan for tomorrow';
+      return TodaySummary(
+        habitsCompleted: 0,
+        habitsTotal: habitsTotal,
+        tasksCompleted: tasksCompleted,
+        tasksTotal: tasksTotal,
+        combinedRatio: 0.0,
+        combinedPercent: 0,
+        isUnbroken: false,
+        isAtRisk: false,
+        atRiskCountdownLabel: null,
+        greeting: greeting,
+        isPlanningTomorrow: true,
+      );
+    }
+
     final today = settings.logicalDay(now);
     final todayKey = settings.logicalDayKey(now);
 
-    final habitsTotal = activeHabits.length;
     final completedIds = entries
         .where((e) => e.logicalDayKey == todayKey)
         .map((e) => e.habitId)
         .toSet();
     final habitsCompleted =
         activeHabits.where((h) => completedIds.contains(h.id)).length;
-
-    final validTasks =
-        todayTasks.where((it) => it.text.trim().isNotEmpty).toList();
-    final tasksTotal = validTasks.length;
-    final tasksCompleted = validTasks.where((it) => it.done).length;
 
     final habitRatio =
         habitsTotal > 0 ? (habitsCompleted / habitsTotal).clamp(0.0, 1.0) : 0.0;

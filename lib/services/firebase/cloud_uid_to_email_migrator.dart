@@ -299,6 +299,7 @@ abstract final class CloudUidToEmailMigrator {
     final weekStartMonday = data['weekStartMonday'] as bool? ?? false;
     final hasOnboarded = data['hasOnboarded'] as bool? ?? false;
     final didCheckInOnce = data['didCheckInOnce'] as bool? ?? false;
+    final earlyEndedDayKey = _validDayKey(data['earlyEndedDayKey'] as String?);
 
     return <String, dynamic>{
       'dayEndHour': dayEndHour,
@@ -307,6 +308,7 @@ abstract final class CloudUidToEmailMigrator {
       'weekStartMonday': weekStartMonday,
       'hasOnboarded': hasOnboarded,
       'didCheckInOnce': didCheckInOnce,
+      'earlyEndedDayKey': ?earlyEndedDayKey,
       'schemaVersion': 1,
       'updatedAt': FieldValue.serverTimestamp(),
     };

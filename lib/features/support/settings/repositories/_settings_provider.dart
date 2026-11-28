@@ -19,7 +19,7 @@ class _SettingsProvider {
 
   Future<void> updateSettings(String uid, Map<String, dynamic> raw) async {
     try {
-      // In firestore.rules, users doc permits ONLY these 8 fields:
+      // In firestore.rules, users doc permits ONLY these 9 fields:
       const allowedKeys = {
         'dayEndHour',
         'atRiskWindowHours',
@@ -27,6 +27,7 @@ class _SettingsProvider {
         'weekStartMonday',
         'hasOnboarded',
         'didCheckInOnce',
+        'earlyEndedDayKey',
         'schemaVersion',
         'updatedAt',
       };
@@ -35,6 +36,15 @@ class _SettingsProvider {
       for (final entry in raw.entries) {
         if (allowedKeys.contains(entry.key)) {
           payload[entry.key] = entry.value;
+        }
+      }
+      if (payload.containsKey('earlyEndedDayKey')) {
+        final rawEarlyKey = payload['earlyEndedDayKey'];
+        if (rawEarlyKey is String &&
+            RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(rawEarlyKey)) {
+          payload['earlyEndedDayKey'] = rawEarlyKey;
+        } else {
+          payload['earlyEndedDayKey'] = null;
         }
       }
       payload['schemaVersion'] = 1;
@@ -103,6 +113,20 @@ class _SettingsProvider {
           prefs['progressRange'] as String,
         );
       }
+      if (prefs.containsKey('themeMode')) {
+        await sp.setString(
+          'themeMode',
+          prefs['themeMode'] as String,
+        );
+      }
+      if (prefs.containsKey('earlyEndedDayKey')) {
+        final rawKey = prefs['earlyEndedDayKey'] as String?;
+        if (rawKey != null && rawKey.isNotEmpty) {
+          await sp.setString('earlyEndedDayKey', rawKey);
+        } else {
+          await sp.remove('earlyEndedDayKey');
+        }
+      }
     } catch (e, s) {
       throw Fault.fromObjectAndStackTrace(e, s);
     }
@@ -123,6 +147,8 @@ class _SettingsProvider {
         'nightReminderEnabled': sp.getBool('nightReminderEnabled') ?? false,
         'nightReminderTime': sp.getString('nightReminderTime') ?? '21:00',
         'progressRange': sp.getString('progressRange') ?? '1m',
+        'themeMode': sp.getString('themeMode') ?? 'system',
+        'earlyEndedDayKey': sp.getString('earlyEndedDayKey'),
       };
     } catch (e, s) {
       throw Fault.fromObjectAndStackTrace(e, s);
@@ -144,6 +170,7 @@ class _SettingsProvider {
         'nightReminderEnabled',
         'nightReminderTime',
         'progressRange',
+        'earlyEndedDayKey',
       ];
       for (final key in userScopedKeys) {
         await sp.remove(key);

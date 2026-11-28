@@ -23,6 +23,8 @@ abstract class DaySettings with _$DaySettings {
     @Default(false) bool nightReminderEnabled,
     @Default('21:00') String nightReminderTime,
     @Default('1m') String progressRange,
+    @Default('system') String themeMode,
+    String? earlyEndedDayKey,
     @Default(1) int schemaVersion,
     DateTime? updatedAt,
   }) = _DaySettings;
@@ -51,6 +53,24 @@ abstract class DaySettings with _$DaySettings {
   String logicalDayKey(DateTime date) {
     return dayKey(logicalDay(date));
   }
+
+  /// Whether [date]'s natural logical day has been ended early to plan tomorrow.
+  bool isDayEndedEarly(DateTime date) =>
+      earlyEndedDayKey != null && logicalDayKey(date) == earlyEndedDayKey;
+
+  /// The currently active dashboard/planning day for [now].
+  /// Advances +1 calendar day while [isDayEndedEarly(now)] is true and
+  /// automatically resets to normal once the next logical day naturally starts.
+  DateTime activeDay(DateTime now) {
+    final natural = logicalDay(now);
+    if (isDayEndedEarly(now)) {
+      return DateTime(natural.year, natural.month, natural.day + 1);
+    }
+    return natural;
+  }
+
+  /// Canonical 'YYYY-MM-DD' key for [activeDay(now)].
+  String activeDayKey(DateTime now) => dayKey(activeDay(now));
 
   /// Formats a start-of-day DateTime as 'YYYY-MM-DD'.
   static String dayKey(DateTime day) {

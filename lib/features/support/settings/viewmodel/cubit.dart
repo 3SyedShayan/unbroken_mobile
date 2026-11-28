@@ -62,6 +62,7 @@ class SettingsCubit extends Cubit<SettingsState> {
       final local = await _repo.loadLocalPreferences();
       final localHasOnboarded = local['hasOnboarded'] as bool? ?? false;
       final localDidCheckInOnce = local['didCheckInOnce'] as bool? ?? false;
+      final localEarlyEnded = local['earlyEndedDayKey'] as String?;
 
       final updated = state.settings.copyWith(
         hasOnboarded: localHasOnboarded || state.settings.hasOnboarded,
@@ -75,6 +76,8 @@ class SettingsCubit extends Cubit<SettingsState> {
         nightReminderEnabled: local['nightReminderEnabled'] as bool? ?? false,
         nightReminderTime: local['nightReminderTime'] as String? ?? '21:00',
         progressRange: local['progressRange'] as String? ?? '1m',
+        themeMode: local['themeMode'] as String? ?? 'system',
+        earlyEndedDayKey: localEarlyEnded ?? state.settings.earlyEndedDayKey,
       );
       emit(state.copyWith(settings: updated));
       await _syncNotifications(updated);
@@ -103,6 +106,7 @@ class SettingsCubit extends Cubit<SettingsState> {
             weekStartMonday: parsed.weekStartMonday,
             hasOnboarded: parsed.hasOnboarded,
             didCheckInOnce: parsed.didCheckInOnce,
+            earlyEndedDayKey: parsed.earlyEndedDayKey,
           );
           if (!isClosed) {
             emit(state.copyWith(
@@ -114,6 +118,7 @@ class SettingsCubit extends Cubit<SettingsState> {
             _repo.updateLocalPreferences({
               'hasOnboarded': parsed.hasOnboarded,
               'didCheckInOnce': parsed.didCheckInOnce,
+              'earlyEndedDayKey': parsed.earlyEndedDayKey,
             }),
           );
           if (!firstSnapshot.isCompleted) {
@@ -166,6 +171,8 @@ class SettingsCubit extends Cubit<SettingsState> {
         'nightReminderEnabled': newSettings.nightReminderEnabled,
         'nightReminderTime': newSettings.nightReminderTime,
         'progressRange': newSettings.progressRange,
+        'themeMode': newSettings.themeMode,
+        'earlyEndedDayKey': newSettings.earlyEndedDayKey,
       });
       if (syncNotifications) {
         await _syncNotifications(newSettings);
@@ -204,6 +211,8 @@ class SettingsCubit extends Cubit<SettingsState> {
         'nightReminderEnabled': newSettings.nightReminderEnabled,
         'nightReminderTime': newSettings.nightReminderTime,
         'progressRange': newSettings.progressRange,
+        'themeMode': newSettings.themeMode,
+        'earlyEndedDayKey': newSettings.earlyEndedDayKey,
       });
       await _syncNotifications(newSettings);
       emit(state.copyWith(update: state.update.toSuccess()));
@@ -276,6 +285,15 @@ class SettingsCubit extends Cubit<SettingsState> {
     await _updateLocalOnlySettings(updated);
   }
 
+  Future<void> setThemeMode(String mode) async {
+    final normalized = switch (mode) {
+      'light' || 'dark' || 'system' => mode,
+      _ => 'system',
+    };
+    final updated = state.settings.copyWith(themeMode: normalized);
+    await _updateLocalOnlySettings(updated);
+  }
+
   void updateHabitOrderLocally(List<String> order) {
     emit(state.copyWith(settings: state.settings.copyWith(habitOrder: order)));
   }
@@ -314,6 +332,30 @@ class SettingsCubit extends Cubit<SettingsState> {
   Future<void> setDidCheckInOnce(bool val, [String? uid]) async {
     final updated = state.settings.copyWith(didCheckInOnce: val);
     await updateDaySettings(updated, uid);
+  }
+
+  Future<void> endDayEarly({DateTime? now, String? uid}) async {
+    final key = state.settings.logicalDayKey(now ?? DateTime.now());
+    final updated = state.settings.copyWith(earlyEndedDayKey: key);
+    await updateDaySettings(updated, uid);
+  }
+
+  Future<void> reopenCurrentDay([String? uid]) async {
+    final updated = state.settings.copyWith(earlyEndedDayKey: null);
+    await updateDaySettings(updated, uid);
+  }
+
+  Future<void> pruneExpiredEarlyEnd({DateTime? now, String? uid}) async {
+    final key = state.settings.earlyEndedDayKey;
+    if (key == null) return;
+    final todayKey = state.settings.logicalDayKey(now ?? DateTime.now());
+    if (key.compareTo(todayKey) < 0) {
+      await reopenCurrentDay(uid);
+    }
+  }
+
+  void onAppResumed() {
+    unawaited(pruneExpiredEarlyEnd());
   }
 
   @override
