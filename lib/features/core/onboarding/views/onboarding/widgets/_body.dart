@@ -45,12 +45,8 @@ class _BodyState extends State<_Body> {
 
     return Screen(
       child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFFCF6EC), Color(0xFFF5E7D3)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
+        decoration: BoxDecoration(
+          gradient: AppTheme.c.screenGradient,
         ),
         child: SafeArea(
           child: PageView(
@@ -111,14 +107,14 @@ class _WelcomeSlide extends StatelessWidget {
             text: TextSpan(
               style: AppText.heroStat.copyWith(
                 fontSize: 34,
-                color: AppColors.text,
+                color: AppTheme.c.text,
                 height: 1.15,
               ),
-              children: const [
-                TextSpan(text: 'Keep the streak\n'),
+              children: [
+                const TextSpan(text: 'Keep the streak\n'),
                 TextSpan(
                   text: 'unbroken.',
-                  style: TextStyle(color: AppColors.accent),
+                  style: TextStyle(color: AppTheme.c.accent),
                 ),
               ],
             ),
@@ -126,7 +122,7 @@ class _WelcomeSlide extends StatelessWidget {
           Space.y.t16,
           Text(
             'Pick one small thing. Do it today. Then keep the flame going — one day at a time.',
-            style: AppText.b1.cl(AppColors.subText),
+            style: AppText.b1.cl(AppTheme.c.subText),
             textAlign: TextAlign.center,
           ),
           const Spacer(),
@@ -180,11 +176,11 @@ class _PickHabitSlide extends StatelessWidget {
           Space.y.t24,
           const FlameHero(size: 44),
           Space.y.t12,
-          Text('Pick your first streak', style: AppText.h1b.cl(AppColors.text)),
+          Text('Pick your first streak', style: AppText.h1b.cl(AppTheme.c.text)),
           Space.y.t08,
           Text(
             'Start with one small thing you can do today. You can add more later.',
-            style: AppText.b1.cl(AppColors.subText),
+            style: AppText.b1.cl(AppTheme.c.subText),
           ),
           Space.y.t24,
           Expanded(
@@ -208,7 +204,7 @@ class _PickHabitSlide extends StatelessWidget {
               onPressed: onMakeOwn,
               child: Text(
                 'Or create your own habit...',
-                style: AppText.b1b.cl(AppColors.accent),
+                style: AppText.b1b.cl(AppTheme.c.accent),
               ),
             ),
           ),
@@ -247,7 +243,7 @@ class _StarterCard extends StatelessWidget {
             Space.y.t12,
             Text(
               starter.name,
-              style: AppText.b1b.cl(AppColors.text),
+              style: AppText.b1b.cl(AppTheme.c.text),
               textAlign: TextAlign.center,
               maxLines: 2,
             ),
@@ -276,11 +272,11 @@ class _RulesSlide extends StatelessWidget {
           Space.y.t24,
           const FlameHero(size: 44),
           Space.y.t12,
-          Text('How streaks work', style: AppText.h1b.cl(AppColors.text)),
+          Text('How streaks work', style: AppText.h1b.cl(AppTheme.c.text)),
           Space.y.t08,
           Text(
             'Unbroken keeps you honest, with two mercies to keep it kind.',
-            style: AppText.b1.cl(AppColors.subText),
+            style: AppText.b1.cl(AppTheme.c.subText),
           ),
           Space.y.t24,
           Expanded(
@@ -340,9 +336,9 @@ class _RuleCard extends StatelessWidget {
     return Container(
       padding: Space.a.t16,
       decoration: BoxDecoration(
-        color: AppColors.specBackground,
+        color: AppTheme.c.specBackground,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border, width: 1),
+        border: Border.all(color: AppTheme.c.border, width: 1),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,19 +346,19 @@ class _RuleCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: AppColors.accent.withValues(alpha: 0.12),
+              color: AppTheme.c.accent.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, color: AppColors.accent, size: 20),
+            child: Icon(icon, color: AppTheme.c.accent, size: 20),
           ),
           Space.x.t12,
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: AppText.b1b.cl(AppColors.text)),
+                Text(title, style: AppText.b1b.cl(AppTheme.c.text)),
                 Space.y.t04,
-                Text(detail, style: AppText.b2.cl(AppColors.subText)),
+                Text(detail, style: AppText.b2.cl(AppTheme.c.subText)),
               ],
             ),
           ),
@@ -391,11 +387,11 @@ class _RemindersSlide extends StatelessWidget {
           const Spacer(),
           const Text('🔔', style: TextStyle(fontSize: 64)),
           Space.y.t24,
-          Text('One nudge a day', style: AppText.h1b.cl(AppColors.text)),
+          Text('One nudge a day', style: AppText.h1b.cl(AppTheme.c.text)),
           Space.y.t12,
           Text(
             'Around 8 PM, we\'ll send one gentle reminder to check in before the day ends — but only if you still have a habit left to do. No pressure, no spam.',
-            style: AppText.b1.cl(AppColors.subText),
+            style: AppText.b1.cl(AppTheme.c.subText),
             textAlign: TextAlign.center,
           ),
           const Spacer(),
@@ -409,7 +405,7 @@ class _RemindersSlide extends StatelessWidget {
           Space.y.t12,
           TextButton(
             onPressed: onSkip,
-            child: Text('Maybe later', style: AppText.b1.cl(AppColors.inkMuted)),
+            child: Text('Maybe later', style: AppText.b1.cl(AppTheme.c.inkMuted)),
           ),
           Space.y.t20,
         ],

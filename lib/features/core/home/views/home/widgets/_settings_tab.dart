@@ -20,7 +20,7 @@ class _SettingsTab extends StatelessWidget {
                 padding: Space.h.t20,
                 children: [
                   Space.y.t16,
-                  Text('Settings', style: AppText.h1b.cl(AppColors.text)),
+                  Text('Settings', style: AppText.h1b.cl(AppTheme.c.text)),
                   Space.y.t16,
                   _AccountCard(
                     userEmail: user?.email,
@@ -36,15 +36,34 @@ class _SettingsTab extends StatelessWidget {
                   ),
                   Space.y.t20,
                   Text(
-                    'DAY TIMING',
-                    style: AppText.l1b.cl(AppColors.inkFaint).copyWith(letterSpacing: 1.2),
+                    'APPEARANCE',
+                    style: AppText.l1b.cl(AppTheme.c.inkFaint).copyWith(letterSpacing: 1.2),
                   ),
                   Space.y.t12,
                   Container(
                     decoration: BoxDecoration(
-                      color: AppColors.specBackground,
+                      color: AppTheme.c.specBackground,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border, width: 1),
+                      border: Border.all(color: AppTheme.c.border, width: 1),
+                    ),
+                    child: _ThemeModeTile(
+                      themeMode: settings.themeMode,
+                      onChanged: (mode) {
+                        SettingsCubit.c(context).setThemeMode(mode);
+                      },
+                    ),
+                  ),
+                  Space.y.t20,
+                  Text(
+                    'DAY TIMING',
+                    style: AppText.l1b.cl(AppTheme.c.inkFaint).copyWith(letterSpacing: 1.2),
+                  ),
+                  Space.y.t12,
+                  Container(
+                    decoration: BoxDecoration(
+                      color: AppTheme.c.specBackground,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppTheme.c.border, width: 1),
                     ),
                     child: Column(
                       children: [
@@ -55,7 +74,7 @@ class _SettingsTab extends StatelessWidget {
                             SettingsCubit.c(context).setDayEndHour(hour, docId);
                           },
                         ),
-                        const Divider(height: 1, indent: 56, color: AppColors.divider),
+                        Divider(height: 1, indent: 56, color: AppTheme.c.divider),
                         _AtRiskWindowTile(
                           atRiskHours: settings.atRiskWindowHours,
                           onChanged: (hours) {
@@ -71,20 +90,20 @@ class _SettingsTab extends StatelessWidget {
                     padding: Space.h.t08,
                     child: Text(
                       _dayExplanation(settings.dayEndHour),
-                      style: AppText.l1.cl(AppColors.inkMuted),
+                      style: AppText.l1.cl(AppTheme.c.inkMuted),
                     ),
                   ),
                   Space.y.t20,
                   Text(
                     'NOTIFICATIONS',
-                    style: AppText.l1b.cl(AppColors.inkFaint).copyWith(letterSpacing: 1.2),
+                    style: AppText.l1b.cl(AppTheme.c.inkFaint).copyWith(letterSpacing: 1.2),
                   ),
                   Space.y.t12,
                   Container(
                     decoration: BoxDecoration(
-                      color: AppColors.specBackground,
+                      color: AppTheme.c.specBackground,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border, width: 1),
+                      border: Border.all(color: AppTheme.c.border, width: 1),
                     ),
                     child: Column(
                       children: [
@@ -113,7 +132,7 @@ class _SettingsTab extends StatelessWidget {
                             SettingsCubit.c(context).setMorningReminderTime(newTime);
                           },
                         ),
-                        const Divider(height: 1, indent: 56, color: AppColors.divider),
+                        Divider(height: 1, indent: 56, color: AppTheme.c.divider),
                         _NotificationTimeTile(
                           icon: Icons.nightlight_round,
                           title: 'Night goal reminder',
@@ -145,14 +164,14 @@ class _SettingsTab extends StatelessWidget {
                   Space.y.t20,
                   Text(
                     'PREFERENCES',
-                    style: AppText.l1b.cl(AppColors.inkFaint).copyWith(letterSpacing: 1.2),
+                    style: AppText.l1b.cl(AppTheme.c.inkFaint).copyWith(letterSpacing: 1.2),
                   ),
                   Space.y.t12,
                   Container(
                     decoration: BoxDecoration(
-                      color: AppColors.specBackground,
+                      color: AppTheme.c.specBackground,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border, width: 1),
+                      border: Border.all(color: AppTheme.c.border, width: 1),
                     ),
                     child: Column(
                       children: [
@@ -165,7 +184,7 @@ class _SettingsTab extends StatelessWidget {
                             SettingsCubit.c(context).toggleStreakSounds(val);
                           },
                         ),
-                        const Divider(height: 1, indent: 56, color: AppColors.divider),
+                        Divider(height: 1, indent: 56, color: AppTheme.c.divider),
                         _ToggleTile(
                           icon: Icons.calendar_month_rounded,
                           title: 'Week starts Monday',
@@ -176,7 +195,7 @@ class _SettingsTab extends StatelessWidget {
                             SettingsCubit.c(context).toggleWeekStartMonday(val, docId);
                           },
                         ),
-                        const Divider(height: 1, indent: 56, color: AppColors.divider),
+                        Divider(height: 1, indent: 56, color: AppTheme.c.divider),
                         _ToggleTile(
                           icon: Icons.vertical_align_bottom_rounded,
                           title: 'Sink completed habits',
@@ -186,7 +205,7 @@ class _SettingsTab extends StatelessWidget {
                             SettingsCubit.c(context).toggleSinkCompletedHabits(val);
                           },
                         ),
-                        const Divider(height: 1, indent: 56, color: AppColors.divider),
+                        Divider(height: 1, indent: 56, color: AppTheme.c.divider),
                         _ToggleTile(
                           icon: Icons.replay_rounded,
                           title: 'Roll over unfinished tasks',
@@ -234,18 +253,18 @@ class _AccountCard extends StatelessWidget {
     return Container(
       padding: Space.a.t16,
       decoration: BoxDecoration(
-        color: AppColors.specBackground,
+        color: AppTheme.c.specBackground,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border, width: 1),
+        border: Border.all(color: AppTheme.c.border, width: 1),
       ),
       child: Row(
         children: [
           CircleAvatar(
             radius: 20,
-            backgroundColor: AppColors.accent.withValues(alpha: 0.15),
+            backgroundColor: AppTheme.c.accent.withValues(alpha: 0.15),
             backgroundImage: photoUrl != null ? NetworkImage(photoUrl!) : null,
             child: photoUrl == null
-                ? const Icon(Icons.person, color: AppColors.accent, size: 20)
+                ? Icon(Icons.person, color: AppTheme.c.accent, size: 20)
                 : null,
           ),
           Space.x.t12,
@@ -255,7 +274,7 @@ class _AccountCard extends StatelessWidget {
               children: [
                 Text(
                   userEmail ?? displayName ?? 'Google Account',
-                  style: AppText.b1b.cl(AppColors.text),
+                  style: AppText.b1b.cl(AppTheme.c.text),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -267,17 +286,17 @@ class _AccountCard extends StatelessWidget {
                       height: 7,
                       decoration: BoxDecoration(
                         color: syncState == SyncState.synced
-                            ? AppColors.success
+                            ? AppTheme.c.success
                             : (syncState == SyncState.connecting
-                                ? AppColors.warning
-                                : AppColors.hint),
+                                ? AppTheme.c.warning
+                                : AppTheme.c.hint),
                         shape: BoxShape.circle,
                       ),
                     ),
                     Space.x.t04,
                     Text(
                       syncState.label,
-                      style: AppText.b2.cl(AppColors.subText),
+                      style: AppText.b2.cl(AppTheme.c.subText),
                     ),
                   ],
                 ),
@@ -287,10 +306,98 @@ class _AccountCard extends StatelessWidget {
           TextButton(
             onPressed: onSignOut,
             style: TextButton.styleFrom(
-              foregroundColor: AppColors.error,
+              foregroundColor: AppTheme.c.error,
               padding: Space.sym(12, 6),
             ),
-            child: Text('Sign out', style: AppText.b2b.cl(AppColors.error)),
+            child: Text('Sign out', style: AppText.b2b.cl(AppTheme.c.error)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ThemeModeTile extends StatelessWidget {
+  final String themeMode;
+  final ValueChanged<String> onChanged;
+
+  const _ThemeModeTile({
+    required this.themeMode,
+    required this.onChanged,
+  });
+
+  static const _options = [
+    (key: 'system', label: 'System'),
+    (key: 'light', label: 'Light'),
+    (key: 'dark', label: 'Dark'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    App.init(context);
+
+    final (icon, subtitle) = switch (themeMode) {
+      'light' => (Icons.light_mode_rounded, 'Warm cream light'),
+      'dark' => (Icons.dark_mode_rounded, 'Warm charcoal dark'),
+      _ => (Icons.brightness_auto_rounded, 'Follows device appearance'),
+    };
+
+    return Padding(
+      padding: Space.sym(16, 12),
+      child: Row(
+        children: [
+          Icon(icon, size: 22, color: AppTheme.c.accent),
+          Space.x.t16,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Theme', style: AppText.b1b.cl(AppTheme.c.text)),
+                Space.y.t04,
+                Text(subtitle, style: AppText.b2.cl(AppTheme.c.subText)),
+              ],
+            ),
+          ),
+          Space.x.t12,
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: AppTheme.c.subBackground,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppTheme.c.border, width: 1),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final option in _options)
+                  GestureDetector(
+                    onTap: () => onChanged(option.key),
+                    behavior: HitTestBehavior.opaque,
+                    child: AnimatedContainer(
+                      duration: AppProps.fast,
+                      curve: Curves.easeOutCubic,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: themeMode == option.key
+                            ? AppTheme.c.specBackground
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: Text(
+                        option.label,
+                        style: AppText.l1b.cl(
+                          themeMode == option.key
+                              ? AppTheme.c.accent
+                              : AppTheme.c.subText,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
@@ -321,22 +428,22 @@ class _ToggleTile extends StatelessWidget {
       padding: Space.sym(16, 12),
       child: Row(
         children: [
-          Icon(icon, size: 22, color: AppColors.accent),
+          Icon(icon, size: 22, color: AppTheme.c.accent),
           Space.x.t16,
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: AppText.b1b.cl(AppColors.text)),
+                Text(title, style: AppText.b1b.cl(AppTheme.c.text)),
                 Space.y.t04,
-                Text(subtitle, style: AppText.b2.cl(AppColors.subText)),
+                Text(subtitle, style: AppText.b2.cl(AppTheme.c.subText)),
               ],
             ),
           ),
           Space.x.t12,
           Switch.adaptive(
             value: value,
-            activeTrackColor: AppColors.accent,
+            activeTrackColor: AppTheme.c.accent,
             onChanged: onChanged,
           ),
         ],
@@ -370,17 +477,17 @@ class _DayEndHourTile extends StatelessWidget {
       padding: Space.sym(16, 10),
       child: Row(
         children: [
-          const Icon(Icons.nightlight_round, size: 22, color: AppColors.accent),
+          Icon(Icons.nightlight_round, size: 22, color: AppTheme.c.accent),
           Space.x.t16,
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Day ends at', style: AppText.b1b.cl(AppColors.text)),
+                Text('Day ends at', style: AppText.b1b.cl(AppTheme.c.text)),
                 Space.y.t04,
                 Text(
                   'When one logical day rolls into the next',
-                  style: AppText.b2.cl(AppColors.subText),
+                  style: AppText.b2.cl(AppTheme.c.subText),
                 ),
               ],
             ),
@@ -389,16 +496,16 @@ class _DayEndHourTile extends StatelessWidget {
           DropdownButtonHideUnderline(
             child: DropdownButton<int>(
               value: (dayEndHour >= 0 && dayEndHour <= 6) ? dayEndHour : 3,
-              dropdownColor: AppColors.specBackground,
+              dropdownColor: AppTheme.c.specBackground,
               borderRadius: BorderRadius.circular(12),
-              style: AppText.b1b.cl(AppColors.text),
-              icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.subText, size: 18),
+              style: AppText.b1b.cl(AppTheme.c.text),
+              icon: Icon(Icons.keyboard_arrow_down, color: AppTheme.c.subText, size: 18),
               items: List.generate(7, (i) {
                 final display = i == 0 ? 12 : i;
                 final label = '$display:00 AM';
                 return DropdownMenuItem<int>(
                   value: i,
-                  child: Text(label, style: AppText.b1b.cl(AppColors.text)),
+                  child: Text(label, style: AppText.b1b.cl(AppTheme.c.text)),
                 );
               }),
               onChanged: (val) {
@@ -429,17 +536,17 @@ class _AtRiskWindowTile extends StatelessWidget {
       padding: Space.sym(16, 10),
       child: Row(
         children: [
-          const Icon(Icons.hourglass_bottom_rounded, size: 22, color: AppColors.accent),
+          Icon(Icons.hourglass_bottom_rounded, size: 22, color: AppTheme.c.accent),
           Space.x.t16,
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('At-risk window', style: AppText.b1b.cl(AppColors.text)),
+                Text('At-risk window', style: AppText.b1b.cl(AppTheme.c.text)),
                 Space.y.t04,
                 Text(
                   'How early warnings start before day ends',
-                  style: AppText.b2.cl(AppColors.subText),
+                  style: AppText.b2.cl(AppTheme.c.subText),
                 ),
               ],
             ),
@@ -455,14 +562,14 @@ class _AtRiskWindowTile extends StatelessWidget {
                 icon: Icon(
                   Icons.remove_circle_outline,
                   size: 20,
-                  color: atRiskHours > 1 ? AppColors.accent : AppColors.hint,
+                  color: atRiskHours > 1 ? AppTheme.c.accent : AppTheme.c.hint,
                 ),
                 onPressed: atRiskHours > 1 ? () => onChanged(atRiskHours - 1) : null,
               ),
               Space.x.t04,
               Text(
                 '$atRiskHours ${atRiskHours == 1 ? "hour" : "hours"}',
-                style: AppText.b1b.cl(AppColors.text),
+                style: AppText.b1b.cl(AppTheme.c.text),
               ),
               Space.x.t04,
               IconButton(
@@ -472,7 +579,7 @@ class _AtRiskWindowTile extends StatelessWidget {
                 icon: Icon(
                   Icons.add_circle_outline,
                   size: 20,
-                  color: atRiskHours < 8 ? AppColors.accent : AppColors.hint,
+                  color: atRiskHours < 8 ? AppTheme.c.accent : AppTheme.c.hint,
                 ),
                 onPressed: atRiskHours < 8 ? () => onChanged(atRiskHours + 1) : null,
               ),
@@ -534,22 +641,22 @@ class _NotificationTimeTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 22, color: AppColors.accent),
+              Icon(icon, size: 22, color: AppTheme.c.accent),
               Space.x.t16,
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: AppText.b1b.cl(AppColors.text)),
+                    Text(title, style: AppText.b1b.cl(AppTheme.c.text)),
                     Space.y.t04,
-                    Text(subtitle, style: AppText.b2.cl(AppColors.subText)),
+                    Text(subtitle, style: AppText.b2.cl(AppTheme.c.subText)),
                   ],
                 ),
               ),
               Space.x.t12,
               Switch.adaptive(
                 value: enabled,
-                activeTrackColor: AppColors.accent,
+                activeTrackColor: AppTheme.c.accent,
                 onChanged: onToggle,
               ),
             ],
@@ -566,23 +673,34 @@ class _NotificationTimeTile extends StatelessWidget {
                     context: context,
                     initialTime: initial,
                     builder: (pickerContext, child) {
+                      App.init(pickerContext);
+                      final colorScheme = AppTheme.isDark
+                          ? ColorScheme.dark(
+                              primary: AppTheme.c.accent,
+                              onPrimary: AppTheme.c.onAccent,
+                              surface: AppTheme.c.specBackground,
+                              onSurface: AppTheme.c.text,
+                            )
+                          : ColorScheme.light(
+                              primary: AppTheme.c.accent,
+                              onPrimary: AppTheme.c.onAccent,
+                              surface: AppTheme.c.specBackground,
+                              onSurface: AppTheme.c.text,
+                            );
+
                       return Theme(
                         data: Theme.of(pickerContext).copyWith(
-                          colorScheme: const ColorScheme.light(
-                            primary: AppColors.accent,
-                            onPrimary: Colors.white,
-                            surface: AppColors.specBackground,
-                            onSurface: AppColors.text,
-                          ),
+                          colorScheme: colorScheme,
                           timePickerTheme: TimePickerThemeData(
-                            backgroundColor: AppColors.specBackground,
-                            hourMinuteColor: AppColors.emptyCell,
-                            hourMinuteTextColor: AppColors.text,
-                            dayPeriodColor: AppColors.emptyCell,
-                            dayPeriodTextColor: AppColors.text,
-                            dialBackgroundColor: AppColors.emptyCell,
-                            dialHandColor: AppColors.accent,
-                            dialTextColor: AppColors.text,
+                            backgroundColor: AppTheme.c.specBackground,
+                            hourMinuteColor: AppTheme.c.emptyCell,
+                            hourMinuteTextColor: AppTheme.c.text,
+                            dayPeriodColor: AppTheme.c.emptyCell,
+                            dayPeriodTextColor: AppTheme.c.text,
+                            dialBackgroundColor: AppTheme.c.emptyCell,
+                            dialHandColor: AppTheme.c.accent,
+                            dialTextColor: AppTheme.c.text,
+                            entryModeIconColor: AppTheme.c.subText,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
@@ -601,21 +719,21 @@ class _NotificationTimeTile extends StatelessWidget {
                 child: Container(
                   padding: Space.sym(12, 6),
                   decoration: BoxDecoration(
-                    color: AppColors.emptyCell,
+                    color: AppTheme.c.emptyCell,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.border, width: 1),
+                    border: Border.all(color: AppTheme.c.border, width: 1),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.schedule_rounded, size: 16, color: AppColors.accent),
+                      Icon(Icons.schedule_rounded, size: 16, color: AppTheme.c.accent),
                       Space.x.t08,
                       Text(
                         _formatTimeString(timeString),
-                        style: AppText.b2b.cl(AppColors.text),
+                        style: AppText.b2b.cl(AppTheme.c.text),
                       ),
                       Space.x.t04,
-                      const Icon(Icons.arrow_drop_down, size: 18, color: AppColors.subText),
+                      Icon(Icons.arrow_drop_down, size: 18, color: AppTheme.c.subText),
                     ],
                   ),
                 ),
@@ -636,7 +754,7 @@ class _AppVersionFooter extends StatefulWidget {
 }
 
 class _AppVersionFooterState extends State<_AppVersionFooter> {
-  String _versionLabel = 'Unbroken Mobile';
+  String _versionLabel = 'Unbroken';
 
   @override
   void initState() {
@@ -653,8 +771,8 @@ class _AppVersionFooterState extends State<_AppVersionFooter> {
       if (version.isNotEmpty) {
         setState(() {
           _versionLabel = build.isNotEmpty
-              ? 'Unbroken Mobile v$version+$build'
-              : 'Unbroken Mobile v$version';
+              ? 'Unbroken v$version+$build'
+              : 'Unbroken v$version';
         });
       }
     } catch (_) {}
@@ -665,11 +783,11 @@ class _AppVersionFooterState extends State<_AppVersionFooter> {
     App.init(context);
     return Column(
       children: [
-        Text(_versionLabel, style: AppText.b2.cl(AppColors.inkFaint)),
+        Text(_versionLabel, style: AppText.b2.cl(AppTheme.c.inkFaint)),
         Space.y.t04,
         Text(
           'MIT License · Keep the streak going 🔥',
-          style: AppText.l1.cl(AppColors.inkMuted),
+          style: AppText.l1.cl(AppTheme.c.inkMuted),
         ),
       ],
     );

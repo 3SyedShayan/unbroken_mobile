@@ -25,12 +25,8 @@ class _BodyState extends State<_Body> {
 
     return Screen(
       child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFFCF6EC), Color(0xFFF5E7D3)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
+        decoration: BoxDecoration(
+          gradient: AppTheme.c.screenGradient,
         ),
         child: Scaffold(
           backgroundColor: Colors.transparent,
@@ -53,10 +49,10 @@ class _BodyState extends State<_Body> {
             ],
           ),
           bottomNavigationBar: Container(
-            decoration: const BoxDecoration(
-              color: AppColors.background,
+            decoration: BoxDecoration(
+              color: AppTheme.c.background,
               border: Border(
-                top: BorderSide(color: AppColors.border, width: 1),
+                top: BorderSide(color: AppTheme.c.border, width: 1),
               ),
             ),
             child: SafeArea(
@@ -124,7 +120,7 @@ class _NavBarItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     App.init(context);
-    final color = isSelected ? AppColors.accent : AppColors.subText;
+    final color = isSelected ? AppTheme.c.accent : AppTheme.c.subText;
 
     return GestureDetector(
       onTap: onTap,

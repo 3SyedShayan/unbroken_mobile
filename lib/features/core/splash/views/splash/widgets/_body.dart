@@ -9,12 +9,8 @@ class _Body extends StatelessWidget {
     _ScreenState.s(context);
     return Screen(
       child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFFCF6EC), Color(0xFFF5E7D3)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
+        decoration: BoxDecoration(
+          gradient: AppTheme.c.screenGradient,
         ),
         child: Center(
           child: Column(
@@ -24,14 +20,14 @@ class _Body extends StatelessWidget {
               Space.y.t24,
               Text(
                 'UNBROKEN',
-                style: AppText.stat.cl(AppColors.primary).copyWith(
+                style: AppText.stat.cl(AppTheme.c.primary).copyWith(
                       letterSpacing: 2.0,
                     ),
               ),
               Space.y.t08,
               Text(
                 'Keep the streak going.',
-                style: AppText.b1.cl(AppColors.subText),
+                style: AppText.b1.cl(AppTheme.c.subText),
               ),
             ],
           ),

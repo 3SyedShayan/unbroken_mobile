@@ -40,19 +40,22 @@ class _GoalsTabState extends State<_GoalsTab> {
     DateTime now,
     DaySettings settings,
   ) {
+    final isPlanningTomorrow = settings.isDayEndedEarly(now);
+    final targetName =
+        isPlanningTomorrow ? 'Tomorrow\'s Focus' : 'Today\'s Focus';
     final alreadyExists = todayItems.any(
       (it) => it.text.trim().toLowerCase() == goal.title.trim().toLowerCase(),
     );
     if (alreadyExists) {
       SnackbarService.instance.showInfo(
-        'Already in Today\'s Focus',
+        'Already in $targetName',
         context: context,
       );
       return;
     }
     if (todayItems.length >= FocusCubit.maxTasks) {
       SnackbarService.instance.showWarning(
-        'Today\'s Focus is full (${FocusCubit.maxTasks}/${FocusCubit.maxTasks}). Clear a slot first.',
+        '$targetName is full (${FocusCubit.maxTasks}/${FocusCubit.maxTasks}). Clear a slot first.',
         context: context,
       );
       return;
@@ -63,7 +66,7 @@ class _GoalsTabState extends State<_GoalsTab> {
       settings: settings,
     );
     SnackbarService.instance.showSuccess(
-      'Pushed "${goal.title}" to Today\'s Focus!',
+      'Pushed "${goal.title}" to $targetName!',
       context: context,
     );
   }
@@ -91,12 +94,13 @@ class _GoalsTabState extends State<_GoalsTab> {
     return BlocBuilder<SettingsCubit, SettingsState>(
       builder: (context, settingsState) {
         final settings = settingsState.settings;
-        final today = settings.logicalDay(now);
-        final todayKey = settings.logicalDayKey(now);
+        final naturalToday = settings.logicalDay(now);
+        final activeDayKey = settings.activeDayKey(now);
+        final isPlanningTomorrow = settings.isDayEndedEarly(now);
 
         return BlocBuilder<FocusCubit, FocusState>(
           builder: (context, focusState) {
-            final todayItems = focusState.focusForDay(todayKey).itemsList;
+            final todayItems = focusState.focusForDay(activeDayKey).itemsList;
             final todayTitlesLower = todayItems
                 .map((it) => it.text.trim().toLowerCase())
                 .toSet();
@@ -170,9 +174,10 @@ class _GoalsTabState extends State<_GoalsTab> {
                                     .completedGoalsForFolder(selectedFolder.id),
                                 progress:
                                     state.folderProgress(selectedFolder.id),
-                                today: today,
+                                today: naturalToday,
                                 weekStartsMonday: settings.weekStartMonday,
                                 showCompleted: _showCompleted,
+                                isPlanningTomorrow: isPlanningTomorrow,
                                 todayTitlesLower: todayTitlesLower,
                                 onToggleCompletedSection: () => setState(
                                   () => _showCompleted = !_showCompleted,
@@ -204,6 +209,7 @@ class _GoalsTabState extends State<_GoalsTab> {
                                   goal: g,
                                   isInToday: todayTitlesLower
                                       .contains(g.title.trim().toLowerCase()),
+                                  isPlanningTomorrow: isPlanningTomorrow,
                                   onSave: ({
                                     required title,
                                     notes,
@@ -252,6 +258,7 @@ class _ActiveFolderGoalsView extends StatelessWidget {
   final DateTime today;
   final bool weekStartsMonday;
   final bool showCompleted;
+  final bool isPlanningTomorrow;
   final Set<String> todayTitlesLower;
   final VoidCallback onToggleCompletedSection;
   final VoidCallback onEditFolder;
@@ -270,6 +277,7 @@ class _ActiveFolderGoalsView extends StatelessWidget {
     required this.today,
     required this.weekStartsMonday,
     required this.showCompleted,
+    this.isPlanningTomorrow = false,
     required this.todayTitlesLower,
     required this.onToggleCompletedSection,
     required this.onEditFolder,
@@ -333,6 +341,7 @@ class _ActiveFolderGoalsView extends StatelessWidget {
                             today: today,
                             isInToday: todayTitlesLower
                                 .contains(goal.title.trim().toLowerCase()),
+                            isPlanningTomorrow: isPlanningTomorrow,
                             onToggle: () => onToggleGoal(goal),
                             onTap: () => onTapGoal(goal),
                             onPushToToday: () => onPushToToday(goal),

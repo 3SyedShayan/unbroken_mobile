@@ -18,6 +18,8 @@ import 'package:unbroken_mobile/features/core/habits/widgets/habit_reorder_sheet
 import 'package:unbroken_mobile/features/core/habits/widgets/habit_row_card.dart';
 import 'package:unbroken_mobile/features/core/habits/widgets/today_hero_card.dart';
 import 'package:unbroken_mobile/features/core/home/views/home/home.dart';
+import 'package:unbroken_mobile/features/core/home/widgets/end_day_sheet.dart';
+import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
 import 'package:unbroken_mobile/features/support/settings/repositories/settings_repo.dart';
 import 'package:unbroken_mobile/features/support/settings/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/router/router.dart';
@@ -39,15 +41,30 @@ class _FakeAuthRepo extends AuthRepo {
 class _FakeSettingsRepo extends SettingsRepo {
   _FakeSettingsRepo() : super.test();
 
+  final Map<String, dynamic> settingsData = {
+    'dayEndHour': 3,
+    'atRiskWindowHours': 4,
+    'habitOrder': ['h_1', 'h_2'],
+    'weekStartMonday': false,
+    'hasOnboarded': true,
+    'didCheckInOnce': true,
+  };
+  final _ctrl = StreamController<Map<String, dynamic>?>.broadcast();
+
   @override
-  Stream<Map<String, dynamic>?> observeSettings(String uid) => Stream.value({
-        'dayEndHour': 3,
-        'atRiskWindowHours': 4,
-        'habitOrder': ['h_1', 'h_2'],
-        'weekStartMonday': false,
-        'hasOnboarded': true,
-        'didCheckInOnce': true,
-      });
+  Stream<Map<String, dynamic>?> observeSettings(String uid) {
+    scheduleMicrotask(() => _ctrl.add(Map<String, dynamic>.from(settingsData)));
+    return _ctrl.stream;
+  }
+
+  @override
+  Future<void> updateSettings(
+    String uid,
+    Map<String, dynamic> nextData,
+  ) async {
+    settingsData.addAll(nextData);
+    _ctrl.add(Map<String, dynamic>.from(settingsData));
+  }
 
   @override
   Future<Map<String, dynamic>> loadLocalPreferences() async => {
@@ -57,6 +74,8 @@ class _FakeSettingsRepo extends SettingsRepo {
 
   @override
   Future<void> updateLocalPreferences(Map<String, dynamic> prefs) async {}
+
+  void dispose() => _ctrl.close();
 }
 
 class _FakeHabitsRepo extends HabitsRepo {
@@ -367,6 +386,150 @@ void main() {
     await habitsCubit.close();
     await focusCubit.close();
     await goalsCubit.close();
+    settingsRepo.dispose();
+    habitsRepo.dispose();
+    focusRepo.dispose();
+  });
+
+  testWidgets(
+      'End Day Early opens confirmation sheet, switches to tomorrow with read-only habits, and reopens today',
+      (tester) async {
+    final authRepo = _FakeAuthRepo();
+    final settingsRepo = _FakeSettingsRepo();
+    final habitsRepo = _FakeHabitsRepo();
+    final focusRepo = _FakeFocusRepo();
+    final goalsRepo = _FakeGoalsRepo();
+
+    final authCubit = AuthCubit(repo: authRepo);
+    final settingsCubit = SettingsCubit(repo: settingsRepo);
+    final habitsCubit = HabitsCubit(repo: habitsRepo);
+    final focusCubit = FocusCubit(repo: focusRepo);
+    final goalsCubit = GoalsCubit(repo: goalsRepo);
+
+    habitsCubit.startObserving('u1');
+    focusCubit.startObserving('u1');
+    goalsCubit.startObserving('u1');
+    await settingsCubit.startObserving('u1');
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthCubit>.value(value: authCubit),
+          BlocProvider<SettingsCubit>.value(value: settingsCubit),
+          BlocProvider<HabitsCubit>.value(value: habitsCubit),
+          BlocProvider<FocusCubit>.value(value: focusCubit),
+          BlocProvider<GoalsCubit>.value(value: goalsCubit),
+        ],
+        child: MaterialApp(
+          scaffoldMessengerKey: scaffoldMessengerKey,
+          onGenerateRoute: onGenerateRoutes,
+          home: const HomeScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Add an unfinished task for today
+    final addField = find.widgetWithText(TextField, 'Add a task…');
+    await tester.enterText(addField, 'Finish report');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.pumpAndSettle();
+
+    // Tap End Day pill
+    await tester.tap(find.text('End Day'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EndDaySheet), findsOneWidget);
+
+    // Enable carry-over toggle and confirm
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    final naturalToday = settingsCubit.state.settings.logicalDay(DateTime.now());
+    final tomorrow = DateTime(
+      naturalToday.year,
+      naturalToday.month,
+      naturalToday.day + 1,
+    );
+    final tomorrowName = DateFormat('EEEE').format(tomorrow);
+    await tester.tap(find.text('Start Planning $tomorrowName'));
+    await tester.pumpAndSettle();
+
+    final expectedTomorrowDate =
+        DateFormat('EEEE, MMM d').format(tomorrow).toUpperCase();
+    expect(find.text(expectedTomorrowDate), findsOneWidget);
+    expect(find.text("TOMORROW'S PLAN"), findsOneWidget);
+    expect(find.text('Finish report'), findsOneWidget);
+    expect(settingsRepo.settingsData['earlyEndedDayKey'],
+        settingsCubit.state.settings.logicalDayKey(DateTime.now()));
+
+    // Add a new task specifically for tomorrow
+    final tomorrowAddField = find.widgetWithText(TextField, 'Add a task…');
+    await tester.enterText(tomorrowAddField, 'Morning workout prep');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Morning workout prep'), findsOneWidget);
+
+    // Tapping a habit check button in tomorrow planning mode stays read-only
+    final verticalScrollable = find.byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Meditate'),
+      150,
+      scrollable: verticalScrollable,
+    );
+    await tester.pumpAndSettle();
+    final checkBtn = find.descendant(
+      of: find.ancestor(
+        of: find.text('Meditate'),
+        matching: find.byType(HabitRowCard),
+      ),
+      matching: find.byType(FlameCheckButton),
+    );
+    await tester.ensureVisible(checkBtn);
+    await tester.tap(checkBtn);
+    await tester.pumpAndSettle();
+    expect(habitsRepo.entries, isEmpty);
+    expect(find.textContaining('unlock at'), findsOneWidget);
+    scaffoldMessengerKey.currentState?.hideCurrentSnackBar();
+    await tester.pumpAndSettle();
+
+    // Scroll back up and reopen today
+    await tester.scrollUntilVisible(
+      find.text(expectedTomorrowDate),
+      -150,
+      scrollable: verticalScrollable,
+    );
+    await tester.ensureVisible(find.text(expectedTomorrowDate));
+    await tester.pumpAndSettle();
+    final shortToday = DateFormat('EEE').format(naturalToday);
+    await tester.tap(find.text('Back to $shortToday'));
+    await tester.pumpAndSettle();
+
+    final expectedTodayDate =
+        DateFormat('EEEE, MMM d').format(naturalToday).toUpperCase();
+    expect(find.text(expectedTodayDate), findsOneWidget);
+    expect(find.text("TODAY'S MOMENTUM"), findsOneWidget);
+    expect(settingsRepo.settingsData['earlyEndedDayKey'], isNull);
+
+    // Tomorrow's planned tasks remain persisted in FocusCubit
+    final tomorrowKey = DaySettings.dayKey(tomorrow);
+    expect(
+      focusCubit.state
+          .focusForDay(tomorrowKey)
+          .itemsList
+          .map((e) => e.text)
+          .toList(),
+      containsAll(['Finish report', 'Morning workout prep']),
+    );
+
+    await authCubit.close();
+    await settingsCubit.close();
+    await habitsCubit.close();
+    await focusCubit.close();
+    await goalsCubit.close();
+    settingsRepo.dispose();
     habitsRepo.dispose();
     focusRepo.dispose();
   });

@@ -9,12 +9,8 @@ class _Body extends StatelessWidget {
 
     return Screen(
       child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFFCF6EC), Color(0xFFF5E7D3)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
+        decoration: BoxDecoration(
+          gradient: AppTheme.c.screenGradient,
         ),
         child: SafeArea(
           child: BlocConsumer<AuthCubit, AuthState>(
@@ -55,7 +51,7 @@ class _Body extends StatelessWidget {
                       Space.y.t16,
                       Text(
                         'Sign in with Google to keep your habits, Today\'s 3, and streaks synchronized across your devices. Once signed in, Unbroken runs offline anytime.',
-                        style: AppText.b1.cl(AppColors.subText),
+                        style: AppText.b1.cl(AppTheme.c.subText),
                         textAlign: TextAlign.center,
                       ),
                       if (errorMessage != null) ...[
@@ -63,12 +59,12 @@ class _Body extends StatelessWidget {
                         Container(
                           padding: Space.sym(16, 10),
                           decoration: BoxDecoration(
-                            color: AppColors.error.withValues(alpha: 0.1),
+                            color: AppTheme.c.error.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
                             errorMessage,
-                            style: AppText.b2.cl(AppColors.error),
+                            style: AppText.b2.cl(AppTheme.c.error),
                             textAlign: TextAlign.center,
                           ),
                         ),
@@ -109,14 +105,14 @@ class _Headline extends StatelessWidget {
       text: TextSpan(
         style: AppText.heroStat.copyWith(
           fontSize: 32,
-          color: AppColors.text,
+          color: AppTheme.c.text,
           height: 1.15,
         ),
-        children: const [
-          TextSpan(text: 'Keep the streak\n'),
+        children: [
+          const TextSpan(text: 'Keep the streak\n'),
           TextSpan(
             text: 'synced.',
-            style: TextStyle(color: AppColors.accent),
+            style: TextStyle(color: AppTheme.c.accent),
           ),
         ],
       ),

@@ -21,6 +21,7 @@ import 'package:unbroken_mobile/features/core/goals/widgets/goal_tile.dart';
 import 'package:unbroken_mobile/features/core/goals/widgets/goals_header.dart';
 import 'package:unbroken_mobile/features/core/goals/widgets/goals_shimmer.dart';
 import 'package:unbroken_mobile/features/core/goals/widgets/quick_add_goal_bar.dart';
+import 'package:unbroken_mobile/features/core/habits/models/entry.dart';
 import 'package:unbroken_mobile/features/core/habits/models/habit.dart';
 import 'package:unbroken_mobile/features/core/habits/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/core/habits/widgets/add_habit_button.dart';
@@ -29,6 +30,7 @@ import 'package:unbroken_mobile/features/core/habits/widgets/habit_row_card.dart
 import 'package:unbroken_mobile/features/core/habits/widgets/today_hero_card.dart';
 import 'package:unbroken_mobile/features/core/habits/widgets/today_shimmer.dart';
 import 'package:unbroken_mobile/features/core/home/domain/today_summary_calculator.dart';
+import 'package:unbroken_mobile/features/core/home/widgets/end_day_sheet.dart';
 import 'package:unbroken_mobile/features/core/progress/domain/progress_aggregator.dart';
 import 'package:unbroken_mobile/features/core/progress/domain/progress_models.dart';
 import 'package:unbroken_mobile/features/core/progress/domain/progress_range.dart';
