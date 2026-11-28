@@ -1,62 +1,54 @@
-part of '../home.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:unbroken_mobile/configs/configs.dart';
+import 'package:unbroken_mobile/features/core/auth/viewmodel/cubit.dart';
+import 'package:unbroken_mobile/features/core/focus/viewmodel/cubit.dart';
+import 'package:unbroken_mobile/features/core/goals/viewmodel/cubit.dart';
+import 'package:unbroken_mobile/features/core/habits/viewmodel/cubit.dart';
+import 'package:unbroken_mobile/features/core/progress/domain/progress_aggregator.dart';
+import 'package:unbroken_mobile/features/core/progress/domain/progress_models.dart';
+import 'package:unbroken_mobile/features/core/progress/domain/progress_range.dart';
+import 'package:unbroken_mobile/features/core/progress/widgets/activity_overview_card.dart';
+import 'package:unbroken_mobile/features/core/progress/widgets/habit_progress_card.dart';
+import 'package:unbroken_mobile/features/support/settings/viewmodel/cubit.dart';
+import 'package:unbroken_mobile/shared/widgets/core/screen/screen.dart';
+import 'package:unbroken_mobile/shared/widgets/design/misc/app_empty_state.dart';
+import 'package:unbroken_mobile/shared/widgets/design/shimmer/app_shimmer.dart';
 
-class _ProgressTab extends StatefulWidget {
-  const _ProgressTab();
+part '_state.dart';
+part 'listeners/_progress_range_listener.dart';
+part 'widgets/_momentum_summary_row.dart';
+part 'widgets/_progress_empty_body.dart';
+part 'widgets/_progress_header.dart';
+part 'widgets/_progress_shimmer.dart';
 
-  @override
-  State<_ProgressTab> createState() => _ProgressTabState();
-}
-
-class _ProgressTabState extends State<_ProgressTab> {
-  ActivityFilter _filter = ActivityFilter.all;
-  DateTime? _selectedDay;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final range = ProgressRange.fromKey(
-        SettingsCubit.c(context).state.settings.progressRange,
-      );
-      _ensureWindows(range);
-      final user = AuthCubit.c(context).state.user;
-      final docId = user?.firestoreDocumentId ?? user?.uid;
-      if (docId != null) {
-        GoalsCubit.c(context).startObserving(docId);
-      }
-    });
-  }
-
-  void _ensureWindows(ProgressRange range) {
-    HabitsCubit.c(context).ensureHistoryWindowDays(range.requiredFetchDays);
-    FocusCubit.c(context).ensureHistoryWindowDays(range.requiredFetchDays);
-  }
-
-  void _onRangeChanged(ProgressRange range) {
-    setState(() => _selectedDay = null);
-    SettingsCubit.c(context).setProgressRange(range.storageKey);
-    _ensureWindows(range);
-  }
-
-  void _onDayTap(DateTime day) {
-    final normalized = DateTime(day.year, day.month, day.day);
-    setState(() {
-      _selectedDay = _selectedDay == normalized ? null : normalized;
-    });
-  }
+class ProgressScreen extends StatelessWidget {
+  const ProgressScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     App.init(context);
+    return ChangeNotifierProvider<_ScreenState>(
+      create: (ctx) => _ScreenState(ctx),
+      child: const _Body(),
+    );
+  }
+}
+
+class _Body extends StatelessWidget {
+  const _Body();
+
+  @override
+  Widget build(BuildContext context) {
+    App.init(context);
+    final screenState = _ScreenState.s(context, true);
     final now = DateTime.now();
 
-    return BlocListener<SettingsCubit, SettingsState>(
-      listenWhen: (prev, curr) =>
-          prev.settings.progressRange != curr.settings.progressRange,
-      listener: (context, state) {
-        _ensureWindows(ProgressRange.fromKey(state.settings.progressRange));
-      },
+    return Screen(
+      scaffoldBackgroundColor: Colors.transparent,
+      belowBuilders: const [_ProgressRangeListener()],
       child: BlocBuilder<SettingsCubit, SettingsState>(
         builder: (context, settingsState) {
           final settings = settingsState.settings;
@@ -69,24 +61,28 @@ class _ProgressTabState extends State<_ProgressTab> {
                   return BlocBuilder<GoalsCubit, GoalsState>(
                     builder: (context, goalsState) {
                       final isLoading =
-                          habitsState.fetch.isLoading || focusState.fetch.isLoading;
+                          habitsState.fetch.isLoading ||
+                          focusState.fetch.isLoading;
 
                       if (isLoading) {
                         return AnimatedSwitcher(
                           duration: AppProps.medium,
-                          child: const ProgressShimmer(
+                          child: const _ProgressShimmer(
                             key: ValueKey('progress_shimmer'),
                           ),
                         );
                       }
 
-                      final habitsWindow = HabitsCubit.c(context).observedWindowDays;
-                      final focusWindow = FocusCubit.c(context).observedWindowDays;
+                      final habitsWindow =
+                          HabitsCubit.c(context).observedWindowDays;
+                      final focusWindow =
+                          FocusCubit.c(context).observedWindowDays;
                       final minWindow =
                           habitsWindow < focusWindow ? habitsWindow : focusWindow;
 
                       final snapshot = ProgressAggregator.compute(
-                        activeHabits: habitsState.activeHabits(settings.habitOrder),
+                        activeHabits:
+                            habitsState.activeHabits(settings.habitOrder),
                         entries: habitsState.entries,
                         focusList: focusState.focusList,
                         goals: goalsState.goals,
@@ -106,22 +102,24 @@ class _ProgressTabState extends State<_ProgressTab> {
                           child: isEmpty
                               ? _ProgressEmptyBody(
                                   snapshot: snapshot,
-                                  onRangeChanged: _onRangeChanged,
+                                  onRangeChanged: (r) =>
+                                      screenState.onRangeChanged(context, r),
                                 )
                               : ListView(
                                   padding: Space.h.t20,
                                   children: [
                                     Space.y.t16,
-                                    ProgressHeader(
+                                    _ProgressHeader(
                                       selectedRange: range,
                                       startDay: snapshot.startDay,
                                       endDay: snapshot.endDay,
                                       deltaVsPreviousPercent:
                                           snapshot.deltaVsPreviousPercent,
-                                      onRangeChanged: _onRangeChanged,
+                                      onRangeChanged: (r) =>
+                                          screenState.onRangeChanged(context, r),
                                     ),
                                     Space.y.t16,
-                                    MomentumSummaryRow(
+                                    _MomentumSummaryRow(
                                       consistencyPercent:
                                           snapshot.consistencyPercent,
                                       unbrokenDaysCount:
@@ -131,14 +129,13 @@ class _ProgressTabState extends State<_ProgressTab> {
                                     Space.y.t16,
                                     ActivityOverviewCard(
                                       snapshot: snapshot,
-                                      filter: _filter,
+                                      filter: screenState.filter,
                                       weekStartsMonday: settings.weekStartMonday,
-                                      selectedDay: _selectedDay,
-                                      onFilterChanged: (next) =>
-                                          setState(() => _filter = next),
-                                      onDayTap: _onDayTap,
-                                      onClearSelectedDay: () =>
-                                          setState(() => _selectedDay = null),
+                                      selectedDay: screenState.selectedDay,
+                                      onFilterChanged: screenState.setFilter,
+                                      onDayTap: screenState.onDayTap,
+                                      onClearSelectedDay:
+                                          screenState.clearSelectedDay,
                                     ),
                                     if (snapshot.habitSummaries.isNotEmpty) ...[
                                       Space.y.t20,
@@ -174,41 +171,6 @@ class _ProgressTabState extends State<_ProgressTab> {
           );
         },
       ),
-    );
-  }
-}
-
-class _ProgressEmptyBody extends StatelessWidget {
-  final ProgressSnapshot snapshot;
-  final ValueChanged<ProgressRange> onRangeChanged;
-
-  const _ProgressEmptyBody({
-    required this.snapshot,
-    required this.onRangeChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    App.init(context);
-    return ListView(
-      padding: Space.h.t20,
-      children: [
-        Space.y.t16,
-        ProgressHeader(
-          selectedRange: snapshot.range,
-          startDay: snapshot.startDay,
-          endDay: snapshot.endDay,
-          deltaVsPreviousPercent: null,
-          onRangeChanged: onRangeChanged,
-        ),
-        Space.y.t32,
-        const AppEmptyState(
-          icon: Icons.insights_rounded,
-          title: 'Your Progress Starts Today',
-          subtitle:
-              'Check off a habit or complete a daily task to start building your activity heatmap.',
-        ),
-      ],
     );
   }
 }

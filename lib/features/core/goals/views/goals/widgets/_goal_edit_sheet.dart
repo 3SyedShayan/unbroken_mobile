@@ -1,12 +1,6 @@
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:unbroken_mobile/configs/configs.dart';
-import 'package:unbroken_mobile/features/core/goals/models/goal.dart';
-import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
-import 'package:unbroken_mobile/shared/widgets/core/buttons/button.dart';
-import 'package:unbroken_mobile/shared/widgets/design/modals/app_modal_base.dart';
+part of '../goals.dart';
 
-Future<void> showGoalEditSheet(
+Future<void> _showGoalEditSheet(
   BuildContext context, {
   required Goal goal,
   required bool isInToday,
@@ -23,7 +17,7 @@ Future<void> showGoalEditSheet(
 }) {
   return showAppModalSheet<void>(
     context,
-    builder: (_) => GoalEditSheet(
+    builder: (_) => _GoalEditSheet(
       goal: goal,
       isInToday: isInToday,
       isPlanningTomorrow: isPlanningTomorrow,
@@ -34,7 +28,7 @@ Future<void> showGoalEditSheet(
   );
 }
 
-class GoalEditSheet extends StatefulWidget {
+class _GoalEditSheet extends StatefulWidget {
   final Goal goal;
   final bool isInToday;
   final bool isPlanningTomorrow;
@@ -48,8 +42,7 @@ class GoalEditSheet extends StatefulWidget {
   final VoidCallback onPushToToday;
   final VoidCallback onDelete;
 
-  const GoalEditSheet({
-    super.key,
+  const _GoalEditSheet({
     required this.goal,
     required this.isInToday,
     this.isPlanningTomorrow = false,
@@ -59,10 +52,10 @@ class GoalEditSheet extends StatefulWidget {
   });
 
   @override
-  State<GoalEditSheet> createState() => _GoalEditSheetState();
+  State<_GoalEditSheet> createState() => _GoalEditSheetState();
 }
 
-class _GoalEditSheetState extends State<GoalEditSheet> {
+class _GoalEditSheetState extends State<_GoalEditSheet> {
   late TextEditingController _titleController;
   late TextEditingController _notesController;
   DateTime? _targetDate;

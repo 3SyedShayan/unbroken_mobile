@@ -1,9 +1,6 @@
-import 'package:flutter/material.dart';
-import 'package:unbroken_mobile/configs/configs.dart';
-import 'package:unbroken_mobile/features/core/goals/domain/goal_cadence.dart';
-import 'package:unbroken_mobile/shared/widgets/core/buttons/button.dart';
+part of '../goals.dart';
 
-class EmptyFoldersView extends StatelessWidget {
+class _EmptyFoldersView extends StatelessWidget {
   final VoidCallback onAddFolder;
   final void Function(
     String name,
@@ -12,8 +9,7 @@ class EmptyFoldersView extends StatelessWidget {
     String colorHex,
   ) onQuickCreate;
 
-  const EmptyFoldersView({
-    super.key,
+  const _EmptyFoldersView({
     required this.onAddFolder,
     required this.onQuickCreate,
   });

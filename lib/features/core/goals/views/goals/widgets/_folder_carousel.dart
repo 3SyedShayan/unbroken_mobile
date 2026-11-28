@@ -1,8 +1,6 @@
-import 'package:flutter/material.dart';
-import 'package:unbroken_mobile/configs/configs.dart';
-import 'package:unbroken_mobile/features/core/goals/models/goal_folder.dart';
+part of '../goals.dart';
 
-class FolderCarousel extends StatelessWidget {
+class _FolderCarousel extends StatelessWidget {
   final List<GoalFolder> folders;
   final String? selectedId;
   final ({int completed, int total}) Function(String folderId) progressOf;
@@ -10,8 +8,7 @@ class FolderCarousel extends StatelessWidget {
   final VoidCallback onAddFolder;
   final ValueChanged<GoalFolder> onEditFolder;
 
-  const FolderCarousel({
-    super.key,
+  const _FolderCarousel({
     required this.folders,
     required this.selectedId,
     required this.progressOf,
@@ -156,15 +153,12 @@ class _FolderCarouselCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 2),
+                      Space.yf(2),
                       Row(
                         children: [
                           Flexible(
                             child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                                vertical: 1,
-                              ),
+                              padding: Space.sym(5, 1),
                               decoration: BoxDecoration(
                                 color: color.withValues(alpha: 0.16),
                                 borderRadius: BorderRadius.circular(4),
@@ -179,7 +173,7 @@ class _FolderCarouselCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 6),
+                          Space.xf(6),
                           Text(
                             isComplete
                                 ? '✓ ${progress.completed}/${progress.total}'

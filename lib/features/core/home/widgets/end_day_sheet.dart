@@ -197,7 +197,7 @@ class _SummaryChip extends StatelessWidget {
   Widget build(BuildContext context) {
     App.init(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: Space.sym(8, 3),
       decoration: BoxDecoration(
         color: isDone
             ? AppTheme.c.success.withValues(alpha: 0.12)

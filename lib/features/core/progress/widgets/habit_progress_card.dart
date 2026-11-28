@@ -59,10 +59,7 @@ class HabitProgressCard extends StatelessWidget {
                 ),
                 Space.x.t08,
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2,
-                  ),
+                  padding: Space.sym(7, 2),
                   decoration: BoxDecoration(
                     color: habit.color.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(6),

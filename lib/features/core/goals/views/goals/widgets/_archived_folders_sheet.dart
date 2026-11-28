@@ -1,9 +1,6 @@
-import 'package:flutter/material.dart';
-import 'package:unbroken_mobile/configs/configs.dart';
-import 'package:unbroken_mobile/features/core/goals/models/goal_folder.dart';
-import 'package:unbroken_mobile/shared/widgets/design/modals/app_modal_base.dart';
+part of '../goals.dart';
 
-Future<void> showArchivedFoldersSheet(
+Future<void> _showArchivedFoldersSheet(
   BuildContext context, {
   required List<GoalFolder> folders,
   required ({int completed, int total}) Function(String folderId) progressOf,
@@ -12,7 +9,7 @@ Future<void> showArchivedFoldersSheet(
 }) {
   return showAppModalSheet<void>(
     context,
-    builder: (_) => ArchivedFoldersSheet(
+    builder: (_) => _ArchivedFoldersSheet(
       folders: folders,
       progressOf: progressOf,
       onRestore: onRestore,
@@ -21,14 +18,13 @@ Future<void> showArchivedFoldersSheet(
   );
 }
 
-class ArchivedFoldersSheet extends StatelessWidget {
+class _ArchivedFoldersSheet extends StatelessWidget {
   final List<GoalFolder> folders;
   final ({int completed, int total}) Function(String folderId) progressOf;
   final ValueChanged<GoalFolder> onRestore;
   final ValueChanged<GoalFolder> onDelete;
 
-  const ArchivedFoldersSheet({
-    super.key,
+  const _ArchivedFoldersSheet({
     required this.folders,
     required this.progressOf,
     required this.onRestore,
@@ -147,7 +143,7 @@ class _ArchivedFolderRow extends StatelessWidget {
             onTap: onRestore,
             behavior: HitTestBehavior.opaque,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: Space.sym(10, 6),
               decoration: BoxDecoration(
                 color: AppTheme.c.accent.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(8),
@@ -162,7 +158,7 @@ class _ArchivedFolderRow extends StatelessWidget {
               size: 18,
               color: AppTheme.c.error,
             ),
-            padding: const EdgeInsets.all(4),
+            padding: Space.a.t04,
             constraints: const BoxConstraints(),
             onPressed: onDelete,
           ),

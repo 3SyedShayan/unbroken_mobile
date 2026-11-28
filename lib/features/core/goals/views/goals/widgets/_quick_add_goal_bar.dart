@@ -1,23 +1,19 @@
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:unbroken_mobile/configs/configs.dart';
-import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
+part of '../goals.dart';
 
-class QuickAddGoalBar extends StatefulWidget {
+class _QuickAddGoalBar extends StatefulWidget {
   final String folderName;
   final void Function(String title, String? targetDateKey) onAddGoal;
 
-  const QuickAddGoalBar({
-    super.key,
+  const _QuickAddGoalBar({
     required this.folderName,
     required this.onAddGoal,
   });
 
   @override
-  State<QuickAddGoalBar> createState() => _QuickAddGoalBarState();
+  State<_QuickAddGoalBar> createState() => _QuickAddGoalBarState();
 }
 
-class _QuickAddGoalBarState extends State<QuickAddGoalBar> {
+class _QuickAddGoalBarState extends State<_QuickAddGoalBar> {
   final _controller = TextEditingController();
   DateTime? _targetDate;
 
@@ -57,7 +53,7 @@ class _QuickAddGoalBarState extends State<QuickAddGoalBar> {
   Widget build(BuildContext context) {
     App.init(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      padding: Space.sym(14, 6),
       decoration: BoxDecoration(
         color: AppTheme.c.specBackground,
         borderRadius: BorderRadius.circular(14),
@@ -84,7 +80,7 @@ class _QuickAddGoalBarState extends State<QuickAddGoalBar> {
                     hintStyle: AppText.b1.cl(AppTheme.c.subText),
                     border: InputBorder.none,
                     isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                    contentPadding: Space.v.t08,
                   ),
                   onSubmitted: (_) => _submit(),
                 ),
@@ -97,7 +93,7 @@ class _QuickAddGoalBarState extends State<QuickAddGoalBar> {
                       ? AppTheme.c.accent
                       : AppTheme.c.subText,
                 ),
-                padding: const EdgeInsets.all(4),
+                padding: Space.a.t04,
                 constraints: const BoxConstraints(),
                 onPressed: _pickDate,
               ),
@@ -108,7 +104,7 @@ class _QuickAddGoalBarState extends State<QuickAddGoalBar> {
                   size: 20,
                   color: AppTheme.c.accent,
                 ),
-                padding: const EdgeInsets.all(4),
+                padding: Space.a.t04,
                 constraints: const BoxConstraints(),
                 onPressed: _submit,
               ),
@@ -116,15 +112,12 @@ class _QuickAddGoalBarState extends State<QuickAddGoalBar> {
           ),
           if (_targetDate != null)
             Padding(
-              padding: const EdgeInsets.only(bottom: 4, top: 2),
+              padding: Space.only(2, 0, 4, 0),
               child: GestureDetector(
                 onTap: () => setState(() => _targetDate = null),
                 behavior: HitTestBehavior.opaque,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
+                  padding: Space.sym(8, 3),
                   decoration: BoxDecoration(
                     color: AppTheme.c.accent.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(6),
@@ -136,7 +129,7 @@ class _QuickAddGoalBarState extends State<QuickAddGoalBar> {
                         'Target: ${DateFormat('MMM d').format(_targetDate!)}',
                         style: AppText.l1b.cl(AppTheme.c.accent),
                       ),
-                      const SizedBox(width: 4),
+                      Space.x.t04,
                       Icon(
                         Icons.close_rounded,
                         size: 13,

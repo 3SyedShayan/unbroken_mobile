@@ -1,16 +1,13 @@
-import 'package:flutter/material.dart';
-import 'package:unbroken_mobile/configs/configs.dart';
-import 'package:unbroken_mobile/shared/widgets/animations/animated_text.dart';
+part of '../goals.dart';
 
-class GoalsHeader extends StatelessWidget {
+class _GoalsHeader extends StatelessWidget {
   final ({int completed, int total}) overall;
   final int activeFolderCount;
   final int archivedCount;
   final VoidCallback onAddFolder;
   final VoidCallback onOpenArchived;
 
-  const GoalsHeader({
-    super.key,
+  const _GoalsHeader({
     required this.overall,
     required this.activeFolderCount,
     required this.archivedCount,
@@ -120,7 +117,7 @@ class _ArchivedIconButton extends StatelessWidget {
               size: 16,
               color: AppTheme.c.subText,
             ),
-            const SizedBox(width: 4),
+            Space.x.t04,
             Text(
               '$count',
               style: AppText.l1b.cl(AppTheme.c.subText),

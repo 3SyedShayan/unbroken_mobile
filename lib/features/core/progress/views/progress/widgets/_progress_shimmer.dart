@@ -1,9 +1,7 @@
-import 'package:flutter/material.dart';
-import 'package:unbroken_mobile/configs/configs.dart';
-import 'package:unbroken_mobile/shared/widgets/design/shimmer/app_shimmer.dart';
+part of '../progress.dart';
 
-class ProgressShimmer extends StatelessWidget {
-  const ProgressShimmer({super.key});
+class _ProgressShimmer extends StatelessWidget {
+  const _ProgressShimmer({super.key});
 
   @override
   Widget build(BuildContext context) {

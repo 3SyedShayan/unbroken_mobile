@@ -252,6 +252,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('In Today ✓'), findsOneWidget);
 
+    // Dismiss success snackbar before interacting with the next row
+    scaffoldMessengerKey.currentState?.hideCurrentSnackBar();
+    await tester.pumpAndSettle();
+
     // 4. Fill Today's Focus to max 10 tasks and verify warning snackbar
     final settings = settingsCubit.state.settings;
     final now = DateTime.now();

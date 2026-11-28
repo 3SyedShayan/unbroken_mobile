@@ -6,12 +6,14 @@ import 'package:navigation_history_observer/navigation_history_observer.dart';
 import 'package:provider/provider.dart';
 import 'package:unbroken_mobile/configs/configs.dart';
 import 'package:unbroken_mobile/core/bindings/app_core_binding.dart';
+// bloc-imports-start
 import 'package:unbroken_mobile/features/core/auth/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/core/focus/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/core/goals/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/core/habits/viewmodel/cubit.dart';
-import 'package:unbroken_mobile/features/support/connectivity/views/widgets/network_connectivity_overlay.dart';
 import 'package:unbroken_mobile/features/support/settings/viewmodel/cubit.dart';
+// bloc-imports-end
+import 'package:unbroken_mobile/features/support/connectivity/views/widgets/network_connectivity_overlay.dart';
 import 'package:unbroken_mobile/router/router.dart';
 import 'package:unbroken_mobile/router/routes.dart';
 import 'package:unbroken_mobile/services/logging/route_logger.dart';
@@ -24,11 +26,13 @@ class MainMobileApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ...AppCoreBinding.providers,
+        // bloc-initiate-start
         BlocProvider<AuthCubit>(create: (_) => AuthCubit()),
         BlocProvider<SettingsCubit>(create: (_) => SettingsCubit()),
         BlocProvider<HabitsCubit>(create: (_) => HabitsCubit()),
         BlocProvider<FocusCubit>(create: (_) => FocusCubit()),
         BlocProvider<GoalsCubit>(create: (_) => GoalsCubit()),
+        // bloc-initiate-end
       ],
       child: const _AppShell(),
     );
@@ -100,10 +104,7 @@ class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
           routes: appRoutes,
           onGenerateRoute: onGenerateRoutes,
           initialRoute: AppRoutes.splash,
-          navigatorObservers: [
-            _routeLogger,
-            NavigationHistoryObserver(),
-          ],
+          navigatorObservers: [_routeLogger, NavigationHistoryObserver()],
           builder: (context, child) {
             App.init(context);
             return NetworkConnectivityOverlay(

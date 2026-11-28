@@ -1,17 +1,13 @@
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:unbroken_mobile/configs/configs.dart';
-import 'package:unbroken_mobile/features/core/progress/domain/progress_range.dart';
+part of '../progress.dart';
 
-class ProgressHeader extends StatelessWidget {
+class _ProgressHeader extends StatelessWidget {
   final ProgressRange selectedRange;
   final DateTime startDay;
   final DateTime endDay;
   final int? deltaVsPreviousPercent;
   final ValueChanged<ProgressRange> onRangeChanged;
 
-  const ProgressHeader({
-    super.key,
+  const _ProgressHeader({
     required this.selectedRange,
     required this.startDay,
     required this.endDay,
@@ -77,7 +73,7 @@ class _MomentumDeltaBadge extends StatelessWidget {
     final label = isFlat ? 'Steady vs prev' : '$prefix$delta% vs prev';
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      padding: Space.sym(7, 2),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(6),
@@ -103,7 +99,7 @@ class _RangeSegmentedControl extends StatelessWidget {
   Widget build(BuildContext context) {
     App.init(context);
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: Space.sym(3, 3),
       decoration: BoxDecoration(
         color: AppTheme.c.subBackground,
         borderRadius: BorderRadius.circular(12),
@@ -119,7 +115,7 @@ class _RangeSegmentedControl extends StatelessWidget {
               child: AnimatedContainer(
                 duration: AppProps.fast,
                 curve: Curves.easeOutCubic,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: Space.sym(10, 6),
                 decoration: BoxDecoration(
                   color: range == selected
                       ? AppTheme.c.specBackground

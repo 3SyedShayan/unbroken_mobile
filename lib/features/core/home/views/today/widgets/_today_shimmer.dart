@@ -1,9 +1,7 @@
-import 'package:flutter/material.dart';
-import 'package:unbroken_mobile/configs/configs.dart';
-import 'package:unbroken_mobile/shared/widgets/design/shimmer/app_shimmer.dart';
+part of '../today.dart';
 
-class TodayShimmer extends StatelessWidget {
-  const TodayShimmer({super.key});
+class _TodayShimmer extends StatelessWidget {
+  const _TodayShimmer({super.key});
 
   @override
   Widget build(BuildContext context) {

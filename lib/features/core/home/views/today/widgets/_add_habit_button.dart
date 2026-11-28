@@ -1,10 +1,9 @@
-import 'package:flutter/material.dart';
-import 'package:unbroken_mobile/configs/configs.dart';
+part of '../today.dart';
 
-class AddHabitButton extends StatelessWidget {
+class _AddHabitButton extends StatelessWidget {
   final VoidCallback onTap;
 
-  const AddHabitButton({super.key, required this.onTap});
+  const _AddHabitButton({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -41,4 +40,3 @@ class AddHabitButton extends StatelessWidget {
     );
   }
 }
-

@@ -1,9 +1,6 @@
-import 'package:flutter/material.dart';
-import 'package:unbroken_mobile/configs/configs.dart';
-import 'package:unbroken_mobile/features/core/goals/domain/goal_period_helper.dart';
-import 'package:unbroken_mobile/features/core/goals/models/goal_folder.dart';
+part of '../goals.dart';
 
-class FolderBannerCard extends StatelessWidget {
+class _FolderBannerCard extends StatelessWidget {
   final GoalFolder folder;
   final ({int completed, int total}) progress;
   final DateTime today;
@@ -11,8 +8,7 @@ class FolderBannerCard extends StatelessWidget {
   final VoidCallback onEditFolder;
   final VoidCallback onArchiveFolder;
 
-  const FolderBannerCard({
-    super.key,
+  const _FolderBannerCard({
     required this.folder,
     required this.progress,
     required this.today,
@@ -65,10 +61,7 @@ class FolderBannerCard extends StatelessWidget {
               if (countdown != null) ...[
                 Space.x.t08,
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
+                  padding: Space.sym(8, 3),
                   decoration: BoxDecoration(
                     color: AppTheme.c.subBackground,
                     borderRadius: BorderRadius.circular(8),
@@ -175,7 +168,7 @@ class _CompletionBannerStrip extends StatelessWidget {
             onTap: onArchive,
             behavior: HitTestBehavior.opaque,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: Space.sym(10, 5),
               decoration: BoxDecoration(
                 color: AppTheme.c.success,
                 borderRadius: BorderRadius.circular(8),

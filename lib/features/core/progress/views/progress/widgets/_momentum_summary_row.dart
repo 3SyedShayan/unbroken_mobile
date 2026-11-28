@@ -1,13 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:unbroken_mobile/configs/configs.dart';
+part of '../progress.dart';
 
-class MomentumSummaryRow extends StatelessWidget {
+class _MomentumSummaryRow extends StatelessWidget {
   final int consistencyPercent;
   final int unbrokenDaysCount;
   final int bestHabitStreak;
 
-  const MomentumSummaryRow({
-    super.key,
+  const _MomentumSummaryRow({
     required this.consistencyPercent,
     required this.unbrokenDaysCount,
     required this.bestHabitStreak,
@@ -30,7 +28,8 @@ class MomentumSummaryRow extends StatelessWidget {
           child: _SummaryTile(
             value: '$unbrokenDaysCount',
             label: 'Unbroken days',
-            valueColor: unbrokenDaysCount > 0 ? AppTheme.c.accent : AppTheme.c.text,
+            valueColor:
+                unbrokenDaysCount > 0 ? AppTheme.c.accent : AppTheme.c.text,
           ),
         ),
         Space.x.t08,

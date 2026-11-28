@@ -1,9 +1,7 @@
-import 'package:flutter/material.dart';
-import 'package:unbroken_mobile/configs/configs.dart';
-import 'package:unbroken_mobile/shared/widgets/design/shimmer/app_shimmer.dart';
+part of '../goals.dart';
 
-class GoalsShimmer extends StatelessWidget {
-  const GoalsShimmer({super.key});
+class _GoalsShimmer extends StatelessWidget {
+  const _GoalsShimmer({super.key});
 
   @override
   Widget build(BuildContext context) {

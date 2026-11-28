@@ -121,7 +121,7 @@ class _FilterChipsRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var i = 0; i < ActivityFilter.values.length; i++) ...[
-          if (i > 0) const SizedBox(width: 4),
+          if (i > 0) Space.x.t04,
           _FilterPill(
             filter: ActivityFilter.values[i],
             isSelected: ActivityFilter.values[i] == selected,
@@ -155,7 +155,7 @@ class _FilterPill extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
         duration: AppProps.fast,
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        padding: Space.sym(9, 4),
         decoration: BoxDecoration(
           color: isSelected
               ? activeColor.withValues(alpha: 0.14)
@@ -279,7 +279,7 @@ class _DismissButton extends StatelessWidget {
       onTap: onDismiss,
       behavior: HitTestBehavior.opaque,
       child: Padding(
-        padding: const EdgeInsets.all(2),
+        padding: Space.sym(2, 2),
         child: Icon(
           Icons.close_rounded,
           size: 16,
@@ -316,7 +316,7 @@ class _MomentumBadge extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: Space.sym(8, 2),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(8),
