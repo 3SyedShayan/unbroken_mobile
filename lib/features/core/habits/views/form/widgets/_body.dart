@@ -59,29 +59,32 @@ class _BodyState extends State<_Body> {
   void _confirmDelete() {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.background,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Delete “${widget.habit?.name}”?', style: AppText.h3b.cl(AppColors.text)),
-        content: Text(
-          'This erases its streak history. This cannot be undone.',
-          style: AppText.b1.cl(AppColors.subText),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel', style: AppText.b1.cl(AppColors.subText)),
+      builder: (ctx) {
+        App.init(ctx);
+        return AlertDialog(
+          backgroundColor: AppTheme.c.background,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text('Delete “${widget.habit?.name}”?', style: AppText.h3b.cl(AppTheme.c.text)),
+          content: Text(
+            'This erases its streak history. This cannot be undone.',
+            style: AppText.b1.cl(AppTheme.c.subText),
           ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              HabitsCubit.c(context).deleteHabit(widget.habit!);
-              Navigator.pop(context); // close form
-            },
-            child: Text('Delete', style: AppText.b1b.cl(AppColors.error)),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('Cancel', style: AppText.b1.cl(AppTheme.c.subText)),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                HabitsCubit.c(context).deleteHabit(widget.habit!);
+                Navigator.pop(context); // close form
+              },
+              child: Text('Delete', style: AppText.b1b.cl(AppTheme.c.error)),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -92,12 +95,8 @@ class _BodyState extends State<_Body> {
 
     return Screen(
       child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFFCF6EC), Color(0xFFF5E7D3)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
+        decoration: BoxDecoration(
+          gradient: AppTheme.c.screenGradient,
         ),
         child: SafeArea(
           child: Column(
@@ -119,15 +118,15 @@ class _BodyState extends State<_Body> {
                     Space.y.t20,
                     Text(
                       'NAME',
-                      style: AppText.l1b.cl(AppColors.inkFaint).copyWith(letterSpacing: 1.2),
+                      style: AppText.l1b.cl(AppTheme.c.inkFaint).copyWith(letterSpacing: 1.2),
                     ),
                     Space.y.t08,
                     Container(
                       padding: Space.sym(16, 12),
                       decoration: BoxDecoration(
-                        color: AppColors.specBackground,
+                        color: AppTheme.c.specBackground,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.fieldBorder, width: 1.2),
+                        border: Border.all(color: AppTheme.c.fieldBorder, width: 1.2),
                       ),
                       child: TextField(
                         controller: _nameController,
@@ -139,10 +138,10 @@ class _BodyState extends State<_Body> {
                           maxLength,
                         }) =>
                             null,
-                        style: AppText.b1b.cl(AppColors.text),
+                        style: AppText.b1b.cl(AppTheme.c.text),
                         decoration: InputDecoration(
                           hintText: 'e.g. Read 20 pages',
-                          hintStyle: AppText.b1.cl(AppColors.hint),
+                          hintStyle: AppText.b1.cl(AppTheme.c.hint),
                           border: InputBorder.none,
                           isDense: true,
                           contentPadding: EdgeInsets.zero,
@@ -153,7 +152,7 @@ class _BodyState extends State<_Body> {
                     Space.y.t20,
                     Text(
                       'ICON',
-                      style: AppText.l1b.cl(AppColors.inkFaint).copyWith(letterSpacing: 1.2),
+                      style: AppText.l1b.cl(AppTheme.c.inkFaint).copyWith(letterSpacing: 1.2),
                     ),
                     Space.y.t08,
                     _EmojiPickerGrid(
@@ -164,7 +163,7 @@ class _BodyState extends State<_Body> {
                     Space.y.t20,
                     Text(
                       'COLOR',
-                      style: AppText.l1b.cl(AppColors.inkFaint).copyWith(letterSpacing: 1.2),
+                      style: AppText.l1b.cl(AppTheme.c.inkFaint).copyWith(letterSpacing: 1.2),
                     ),
                     Space.y.t08,
                     _ColorPickerRow(
@@ -179,7 +178,7 @@ class _BodyState extends State<_Body> {
                           onPressed: _confirmDelete,
                           child: Text(
                             'Delete habit',
-                            style: AppText.b1b.cl(AppColors.error),
+                            style: AppText.b1b.cl(AppTheme.c.error),
                           ),
                         ),
                       ),
@@ -223,10 +222,10 @@ class _FormHeader extends StatelessWidget {
           IconButton(
             onPressed: onBack,
             icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-            color: AppColors.text,
+            color: AppTheme.c.text,
           ),
           Space.x.t08,
-          Text(title, style: AppText.h2b.cl(AppColors.text)),
+          Text(title, style: AppText.h2b.cl(AppTheme.c.text)),
         ],
       ),
     );
@@ -261,7 +260,7 @@ class _PreviewTile extends StatelessWidget {
             width: 52,
             height: 52,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppTheme.c.specBackground,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Center(
@@ -279,7 +278,7 @@ class _PreviewTile extends StatelessWidget {
                 Text(
                   displayName,
                   style: AppText.h3b.cl(
-                    name.trim().isEmpty ? AppColors.hint : AppColors.text,
+                    name.trim().isEmpty ? AppTheme.c.hint : AppTheme.c.text,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -287,7 +286,7 @@ class _PreviewTile extends StatelessWidget {
                 Space.y.t04,
                 Text(
                   'Daily · 0 day streak',
-                  style: AppText.b2.cl(AppColors.subText),
+                  style: AppText.b2.cl(AppTheme.c.subText),
                 ),
               ],
             ),
@@ -316,9 +315,9 @@ class _EmojiPickerGrid extends StatelessWidget {
     return Container(
       padding: Space.a.t12,
       decoration: BoxDecoration(
-        color: AppColors.specBackground,
+        color: AppTheme.c.specBackground,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border, width: 1),
+        border: Border.all(color: AppTheme.c.border, width: 1),
       ),
       child: GridView.count(
         shrinkWrap: true,
@@ -334,11 +333,11 @@ class _EmojiPickerGrid extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(
                   color: selected == e
-                      ? AppColors.accent.withValues(alpha: 0.15)
+                      ? AppTheme.c.accent.withValues(alpha: 0.15)
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(10),
                   border: selected == e
-                      ? Border.all(color: AppColors.accent, width: 1.5)
+                      ? Border.all(color: AppTheme.c.accent, width: 1.5)
                       : null,
                 ),
                 child: Center(
@@ -370,9 +369,9 @@ class _ColorPickerRow extends StatelessWidget {
     return Container(
       padding: Space.sym(16, 12),
       decoration: BoxDecoration(
-        color: AppColors.specBackground,
+        color: AppTheme.c.specBackground,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border, width: 1),
+        border: Border.all(color: AppTheme.c.border, width: 1),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -388,7 +387,7 @@ class _ColorPickerRow extends StatelessWidget {
                   color: HabitPalette.parse(hex),
                   shape: BoxShape.circle,
                   border: selectedHex == hex
-                      ? Border.all(color: AppColors.text, width: 3)
+                      ? Border.all(color: AppTheme.c.text, width: 3)
                       : null,
                 ),
                 child: selectedHex == hex

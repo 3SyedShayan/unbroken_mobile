@@ -275,6 +275,8 @@ abstract class ProgressAggregator {
         allRatio = 0.0;
       }
 
+      final momentumPercent = (allRatio * 100).round().clamp(0, 100);
+
       final hasAnyActivity = habitsDone > 0 || tasksDone > 0;
       if (hasAnyActivity) activeDaysCount += 1;
 
@@ -308,6 +310,7 @@ abstract class ProgressAggregator {
         habitsLevel: ratioToLevel(habitRatio),
         tasksLevel: ratioToLevel(taskRatio),
         isUnbroken: isUnbroken,
+        momentumPercent: momentumPercent,
       );
 
       cursor = DateTime(cursor.year, cursor.month, cursor.day + 1);

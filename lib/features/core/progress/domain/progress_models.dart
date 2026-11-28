@@ -21,6 +21,7 @@ class ActivityDaySummary {
   final int habitsLevel;
   final int tasksLevel;
   final bool isUnbroken;
+  final int momentumPercent;
 
   const ActivityDaySummary({
     required this.day,
@@ -33,7 +34,10 @@ class ActivityDaySummary {
     required this.habitsLevel,
     required this.tasksLevel,
     required this.isUnbroken,
+    required this.momentumPercent,
   });
+
+  bool get hasEligible => habitsTotal > 0 || tasksTotal > 0;
 
   int levelFor(ActivityFilter filter) {
     switch (filter) {

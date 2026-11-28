@@ -56,12 +56,8 @@ class _BodyState extends State<_Body> {
 
             return Screen(
               child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFFFCF6EC), Color(0xFFF5E7D3)],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
+                decoration: BoxDecoration(
+                  gradient: AppTheme.c.screenGradient,
                 ),
                 child: SafeArea(
                   child: Column(
@@ -123,17 +119,17 @@ class _BodyState extends State<_Body> {
                             Text(
                               'LAST 18 WEEKS',
                               style: AppText.l1b
-                                  .cl(AppColors.inkFaint)
+                                  .cl(AppTheme.c.inkFaint)
                                   .copyWith(letterSpacing: 1.2),
                             ),
                             Space.y.t12,
                             Container(
                               padding: Space.a.t16,
                               decoration: BoxDecoration(
-                                color: AppColors.specBackground,
+                                color: AppTheme.c.specBackground,
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
-                                  color: AppColors.border,
+                                  color: AppTheme.c.border,
                                   width: 1,
                                 ),
                               ),
@@ -158,17 +154,17 @@ class _BodyState extends State<_Body> {
                             Text(
                               DateFormat('MMMM yyyy').format(today).toUpperCase(),
                               style: AppText.l1b
-                                  .cl(AppColors.inkFaint)
+                                  .cl(AppTheme.c.inkFaint)
                                   .copyWith(letterSpacing: 1.2),
                             ),
                             Space.y.t12,
                             Container(
                               padding: Space.a.t16,
                               decoration: BoxDecoration(
-                                color: AppColors.specBackground,
+                                color: AppTheme.c.specBackground,
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
-                                  color: AppColors.border,
+                                  color: AppTheme.c.border,
                                   width: 1,
                                 ),
                               ),
@@ -234,35 +230,38 @@ class _BodyState extends State<_Body> {
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.background,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(
-          isDone ? 'Undo Check-in?' : 'Backfill Check-in?',
-          style: AppText.h3b.cl(AppColors.text),
-        ),
-        content: Text(
-          '$action $dateFormatted?',
-          style: AppText.b1.cl(AppColors.subText),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel', style: AppText.b1.cl(AppColors.subText)),
+      builder: (ctx) {
+        App.init(ctx);
+        return AlertDialog(
+          backgroundColor: AppTheme.c.background,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            isDone ? 'Undo Check-in?' : 'Backfill Check-in?',
+            style: AppText.h3b.cl(AppTheme.c.text),
           ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              HabitsCubit.c(context).toggleCheckInForDay(
-                habit: habit,
-                day: targetDay,
-                settings: settings,
-              );
-            },
-            child: Text('Confirm', style: AppText.b1b.cl(AppColors.accent)),
+          content: Text(
+            '$action $dateFormatted?',
+            style: AppText.b1.cl(AppTheme.c.subText),
           ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('Cancel', style: AppText.b1.cl(AppTheme.c.subText)),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                HabitsCubit.c(context).toggleCheckInForDay(
+                  habit: habit,
+                  day: targetDay,
+                  settings: settings,
+                );
+              },
+              child: Text('Confirm', style: AppText.b1b.cl(AppTheme.c.accent)),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -290,7 +289,7 @@ class _DetailHeader extends StatelessWidget {
           IconButton(
             onPressed: onBack,
             icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-            color: AppColors.text,
+            color: AppTheme.c.text,
           ),
           Expanded(
             child: Row(
@@ -304,7 +303,7 @@ class _DetailHeader extends StatelessWidget {
                 Flexible(
                   child: Text(
                     habit.name,
-                    style: AppText.h3b.cl(AppColors.text),
+                    style: AppText.h3b.cl(AppTheme.c.text),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -314,7 +313,7 @@ class _DetailHeader extends StatelessWidget {
           IconButton(
             onPressed: onEdit,
             icon: const Icon(Icons.edit_note_rounded, size: 24),
-            color: AppColors.text,
+            color: AppTheme.c.text,
           ),
         ],
       ),
@@ -343,9 +342,9 @@ class _HeroFlameBlock extends StatelessWidget {
       width: double.infinity,
       padding: Space.v.t24,
       decoration: BoxDecoration(
-        color: AppColors.specBackground,
+        color: AppTheme.c.specBackground,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border, width: 1),
+        border: Border.all(color: AppTheme.c.border, width: 1),
       ),
       child: Column(
         children: [
@@ -363,7 +362,7 @@ class _HeroFlameBlock extends StatelessWidget {
           Text(
             'DAY STREAK',
             style: AppText.l1b
-                .cl(AppColors.inkFaint)
+                .cl(AppTheme.c.inkFaint)
                 .copyWith(letterSpacing: 2.0),
           ),
           Space.y.t16,
@@ -431,15 +430,15 @@ class _StatTile extends StatelessWidget {
     return Container(
       padding: Space.sym(12, 14),
       decoration: BoxDecoration(
-        color: AppColors.specBackground,
+        color: AppTheme.c.specBackground,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border, width: 1),
+        border: Border.all(color: AppTheme.c.border, width: 1),
       ),
       child: Column(
         children: [
-          Text(value, style: AppText.stat.cl(AppColors.text)),
+          Text(value, style: AppText.stat.cl(AppTheme.c.text)),
           Space.y.t04,
-          Text(label, style: AppText.l1.cl(AppColors.inkFaint)),
+          Text(label, style: AppText.l1.cl(AppTheme.c.inkFaint)),
         ],
       ),
     );
@@ -472,16 +471,16 @@ class _ThisWeekSection extends StatelessWidget {
         Text(
           'THIS WEEK',
           style: AppText.l1b
-              .cl(AppColors.inkFaint)
+              .cl(AppTheme.c.inkFaint)
               .copyWith(letterSpacing: 1.2),
         ),
         Space.y.t12,
         Container(
           padding: Space.sym(12, 16),
           decoration: BoxDecoration(
-            color: AppColors.specBackground,
+            color: AppTheme.c.specBackground,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border, width: 1),
+            border: Border.all(color: AppTheme.c.border, width: 1),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -553,7 +552,7 @@ class _WeekDayRing extends StatelessWidget {
               border: Border.all(
                 color: isToday
                     ? color.withValues(alpha: 0.8)
-                    : (isDone ? Colors.transparent : AppColors.fieldBorder),
+                    : (isDone ? Colors.transparent : AppTheme.c.fieldBorder),
                 width: isToday ? 2.0 : 1.0,
               ),
             ),
@@ -568,7 +567,7 @@ class _WeekDayRing extends StatelessWidget {
               fontFamily: FontFamily.hanken,
               fontSize: 11,
               fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-              color: isToday ? color : AppColors.hint,
+              color: isToday ? color : AppTheme.c.hint,
             ),
           ),
         ],

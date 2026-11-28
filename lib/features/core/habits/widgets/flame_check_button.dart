@@ -6,12 +6,14 @@ import 'package:unbroken_mobile/shared/widgets/animations/animated_checkmark.dar
 class FlameCheckButton extends StatefulWidget {
   final Color color;
   final bool isDone;
+  final bool isReadOnly;
   final VoidCallback onToggle;
 
   const FlameCheckButton({
     super.key,
     required this.color,
     required this.isDone,
+    this.isReadOnly = false,
     required this.onToggle,
   });
 
@@ -48,7 +50,7 @@ class _FlameCheckButtonState extends State<FlameCheckButton>
   @override
   void didUpdateWidget(FlameCheckButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!oldWidget.isDone && widget.isDone) {
+    if (!widget.isReadOnly && !oldWidget.isDone && widget.isDone) {
       _controller.forward(from: 0.0);
     }
   }
@@ -62,6 +64,35 @@ class _FlameCheckButtonState extends State<FlameCheckButton>
   @override
   Widget build(BuildContext context) {
     App.init(context);
+    if (widget.isReadOnly) {
+      return GestureDetector(
+        onTap: () {
+          HapticFeedback.lightImpact();
+          widget.onToggle();
+        },
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: AppTheme.c.subBackground,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: AppTheme.c.border,
+              width: 1.2,
+            ),
+          ),
+          child: Center(
+            child: Icon(
+              Icons.schedule_rounded,
+              size: 17,
+              color: AppTheme.c.subText.withValues(alpha: 0.7),
+            ),
+          ),
+        ),
+      );
+    }
+
     return ScaleTransition(
       scale: _scaleAnimation,
       child: GestureDetector(

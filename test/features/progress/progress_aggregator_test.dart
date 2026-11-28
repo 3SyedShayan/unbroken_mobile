@@ -75,10 +75,12 @@ void main() {
       expect(yesterdaySummary.habitsLevel, 4);
       expect(yesterdaySummary.allLevel, 4);
       expect(yesterdaySummary.isUnbroken, isTrue);
+      expect(yesterdaySummary.momentumPercent, 100);
 
       final todaySummary = snapshot.daysByKey['2026-11-23']!;
       expect(todaySummary.habitsTotal, 2);
       expect(todaySummary.habitsDone, 0);
+      expect(todaySummary.momentumPercent, 0);
     });
 
     test('weights habits and tasks 50/50 on task days and habits-only on task-free days', () {
@@ -116,12 +118,67 @@ void main() {
       expect(d1.tasksLevel, 1); // 1/3 = 0.333 <= 0.34 => level 1
       expect(d1.allLevel, 2); // (1.0 + 0.333) / 2 = 0.666 <= 0.67 => level 2
       expect(d1.isUnbroken, isFalse);
+      expect(d1.momentumPercent, 67);
 
       final d2 = snapshot.daysByKey['2026-11-21']!;
       expect(d2.habitsLevel, 4);
       expect(d2.tasksTotal, 0);
       expect(d2.allLevel, 4);
       expect(d2.isUnbroken, isTrue);
+      expect(d2.momentumPercent, 100);
+    });
+
+    test('computes momentumPercent for tasks-only, partial habits+tasks, and empty days', () {
+      final h1 = Habit(
+        id: 'h_1',
+        name: 'Run',
+        createdAt: DateTime(2026, 11, 10, 8, 0),
+      );
+      final h2 = Habit(
+        id: 'h_2',
+        name: 'Read',
+        createdAt: DateTime(2026, 11, 10, 8, 0),
+      );
+
+      final tasksOnlyDay = DateTime(2026, 11, 5); // before habits existed
+      final emptyDay = DateTime(2026, 11, 6); // no habits existed and no tasks
+      final partialDay = DateTime(2026, 11, 15); // 1/2 habits + 1/2 tasks => 50%
+
+      final snapshot = ProgressAggregator.compute(
+        activeHabits: [h1, h2],
+        entries: [entry('h_1', partialDay)],
+        focusList: [
+          focusFor(tasksOnlyDay, [
+            ('Task 1', true),
+            ('Task 2', false),
+          ]),
+          focusFor(partialDay, [
+            ('Task A', true),
+            ('Task B', false),
+          ]),
+        ],
+        goals: const [],
+        settings: settings,
+        range: ProgressRange.oneMonth,
+        now: now,
+      );
+
+      final tasksOnlySummary = snapshot.daysByKey['2026-11-05']!;
+      expect(tasksOnlySummary.habitsTotal, 0);
+      expect(tasksOnlySummary.tasksDone, 1);
+      expect(tasksOnlySummary.tasksTotal, 2);
+      expect(tasksOnlySummary.momentumPercent, 50);
+
+      final emptySummary = snapshot.daysByKey[DaySettings.dayKey(emptyDay)]!;
+      expect(emptySummary.hasEligible, isFalse);
+      expect(emptySummary.momentumPercent, 0);
+
+      final partialSummary = snapshot.daysByKey['2026-11-15']!;
+      expect(partialSummary.habitsDone, 1);
+      expect(partialSummary.habitsTotal, 2);
+      expect(partialSummary.tasksDone, 1);
+      expect(partialSummary.tasksTotal, 2);
+      expect(partialSummary.momentumPercent, 50);
     });
 
     test('habit summary completedDayKeys includes completed days and excludes incomplete days', () {

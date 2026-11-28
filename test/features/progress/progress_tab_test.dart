@@ -14,6 +14,7 @@ import 'package:unbroken_mobile/features/core/habits/views/detail/detail.dart';
 import 'package:unbroken_mobile/features/core/home/views/home/home.dart';
 import 'package:unbroken_mobile/features/core/progress/domain/progress_models.dart';
 import 'package:unbroken_mobile/features/core/progress/domain/progress_range.dart';
+import 'package:unbroken_mobile/features/core/progress/widgets/activity_overview_card.dart';
 import 'package:unbroken_mobile/features/core/progress/widgets/habit_progress_card.dart';
 import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
 import 'package:unbroken_mobile/features/support/settings/repositories/settings_repo.dart';
@@ -245,6 +246,14 @@ void main() {
       findsNothing,
     );
     expect(
+      find.textContaining('50% momentum', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('1/2 habits', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
       find.textContaining('1/2 tasks', findRichText: true),
       findsOneWidget,
     );
@@ -339,6 +348,156 @@ void main() {
         (tester) async {
       await pumpCard(tester, 2);
       expect(find.text('🔥 2d'), findsOneWidget);
+    });
+  });
+
+  group('ActivityOverviewCard day peek banner', () {
+    final day = DateTime(2026, 11, 20);
+    final dayKey = DaySettings.dayKey(day);
+
+    ProgressSnapshot buildSnapshot(ActivityDaySummary? summary) {
+      return ProgressSnapshot(
+        range: ProgressRange.oneMonth,
+        startDay: DateTime(2026, 10, 22),
+        endDay: day,
+        daysByKey: summary == null ? const {} : {dayKey: summary},
+        consistencyPercent: summary?.momentumPercent ?? 0,
+        deltaVsPreviousPercent: null,
+        activeDaysCount: summary != null && summary.momentumPercent > 0 ? 1 : 0,
+        unbrokenDaysCount: summary != null && summary.isUnbroken ? 1 : 0,
+        bestHabitStreak: 0,
+        activeStreaksCount: 0,
+        taskSummary: const TaskRangeSummary(
+          currentStreak: 0,
+          bestStreak: 0,
+          clearedDaysInRange: 0,
+          trackedDaysInRange: 0,
+          completionRatePercent: 0,
+        ),
+        habitSummaries: const [],
+        strongestWeekday: null,
+        topHabit: null,
+        goalsCompletedInRange: 0,
+      );
+    }
+
+    Future<void> pumpOverview(
+      WidgetTester tester,
+      ActivityDaySummary? summary,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ActivityOverviewCard(
+                snapshot: buildSnapshot(summary),
+                filter: ActivityFilter.all,
+                weekStartsMonday: false,
+                selectedDay: day,
+                onFilterChanged: (_) {},
+                onDayTap: (_) {},
+                onClearSelectedDay: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows momentum percentage and habits/tasks counts on partial day',
+        (tester) async {
+      await pumpOverview(
+        tester,
+        ActivityDaySummary(
+          day: day,
+          dayKey: dayKey,
+          habitsDone: 1,
+          habitsTotal: 1,
+          tasksDone: 1,
+          tasksTotal: 3,
+          allLevel: 2,
+          habitsLevel: 4,
+          tasksLevel: 1,
+          isUnbroken: false,
+          momentumPercent: 67,
+        ),
+      );
+
+      expect(find.text('Fri, Nov 20'), findsOneWidget);
+      expect(find.text('67% momentum'), findsOneWidget);
+      expect(find.text('1/1 habits · 1/3 tasks'), findsOneWidget);
+    });
+
+    testWidgets('shows 100% momentum on unbroken day', (tester) async {
+      await pumpOverview(
+        tester,
+        ActivityDaySummary(
+          day: day,
+          dayKey: dayKey,
+          habitsDone: 2,
+          habitsTotal: 2,
+          tasksDone: 0,
+          tasksTotal: 0,
+          allLevel: 4,
+          habitsLevel: 4,
+          tasksLevel: 0,
+          isUnbroken: true,
+          momentumPercent: 100,
+        ),
+      );
+
+      expect(find.text('100% momentum'), findsOneWidget);
+      expect(find.text('2/2 habits'), findsOneWidget);
+    });
+
+    testWidgets('shows 0% momentum when eligible items had zero completions',
+        (tester) async {
+      await pumpOverview(
+        tester,
+        ActivityDaySummary(
+          day: day,
+          dayKey: dayKey,
+          habitsDone: 0,
+          habitsTotal: 2,
+          tasksDone: 0,
+          tasksTotal: 0,
+          allLevel: 0,
+          habitsLevel: 0,
+          tasksLevel: 0,
+          isUnbroken: false,
+          momentumPercent: 0,
+        ),
+      );
+
+      expect(find.text('0% momentum'), findsOneWidget);
+      expect(find.text('0/2 habits'), findsOneWidget);
+    });
+
+    testWidgets('hides momentum badge when no eligible activity exists',
+        (tester) async {
+      await pumpOverview(
+        tester,
+        ActivityDaySummary(
+          day: day,
+          dayKey: dayKey,
+          habitsDone: 0,
+          habitsTotal: 0,
+          tasksDone: 0,
+          tasksTotal: 0,
+          allLevel: 0,
+          habitsLevel: 0,
+          tasksLevel: 0,
+          isUnbroken: false,
+          momentumPercent: 0,
+        ),
+      );
+
+      expect(
+        find.textContaining('No activity logged', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.textContaining('% momentum'), findsNothing);
     });
   });
 }

@@ -10,6 +10,7 @@ import 'package:unbroken_mobile/features/core/habits/widgets/mini_grid.dart';
 class HabitRowCard extends StatefulWidget {
   final Habit habit;
   final bool isDone;
+  final bool isReadOnly;
   final StreakStats stats;
   final List<bool> recentDays;
   final bool showCoachMark;
@@ -21,6 +22,7 @@ class HabitRowCard extends StatefulWidget {
     super.key,
     required this.habit,
     required this.isDone,
+    this.isReadOnly = false,
     required this.stats,
     required this.recentDays,
     this.showCoachMark = false,
@@ -68,10 +70,12 @@ class _HabitRowCardState extends State<HabitRowCard> {
                 border: Border.all(
                   color: widget.isDone
                       ? AppTheme.c.border.withValues(alpha: 0.6)
-                      : (widget.isAtRisk
+                      : (widget.isAtRisk && !widget.isReadOnly
                             ? AppTheme.c.warning.withValues(alpha: 0.55)
                             : AppTheme.c.border),
-                  width: widget.isAtRisk && !widget.isDone ? 1.3 : 1,
+                  width: widget.isAtRisk && !widget.isDone && !widget.isReadOnly
+                      ? 1.3
+                      : 1,
                 ),
               ),
               child: Row(
@@ -169,6 +173,7 @@ class _HabitRowCardState extends State<HabitRowCard> {
                   FlameCheckButton(
                     color: widget.habit.color,
                     isDone: widget.isDone,
+                    isReadOnly: widget.isReadOnly,
                     onToggle: widget.onToggle,
                   ),
                 ],
@@ -176,7 +181,7 @@ class _HabitRowCardState extends State<HabitRowCard> {
             ),
           ),
         ),
-        if (widget.showCoachMark)
+        if (widget.showCoachMark && !widget.isReadOnly)
           const Positioned(
             right: 8,
             top: -34,

@@ -32,7 +32,7 @@ class MonthHeatmap extends StatelessWidget {
                 child: Center(
                   child: Text(
                     h,
-                    style: AppText.l1.cl(AppColors.hint),
+                    style: AppText.l1.cl(AppTheme.c.hint),
                   ),
                 ),
               ),
@@ -71,8 +71,8 @@ class MonthHeatmap extends StatelessWidget {
                   color: done
                       ? color
                       : (isFuture
-                          ? AppColors.emptyCell.withValues(alpha: 0.4)
-                          : AppColors.emptyCell),
+                          ? AppTheme.c.emptyCell.withValues(alpha: 0.4)
+                          : AppTheme.c.emptyCell),
                   borderRadius: BorderRadius.circular(8),
                   border: isToday && !done
                       ? Border.all(color: color.withValues(alpha: 0.7), width: 1.5)
@@ -88,8 +88,8 @@ class MonthHeatmap extends StatelessWidget {
                       color: done
                           ? Colors.white
                           : (isFuture
-                              ? AppColors.hint.withValues(alpha: 0.5)
-                              : AppColors.text),
+                              ? AppTheme.c.hint.withValues(alpha: 0.5)
+                              : AppTheme.c.text),
                     ),
                   ),
                 ),

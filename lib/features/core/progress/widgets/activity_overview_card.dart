@@ -186,51 +186,74 @@ class _DayPeekBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     App.init(context);
     final dateLabel = DateFormat('EEE, MMM d').format(day);
+    final hasActivity = summary != null && summary!.hasEligible;
     final countsText = _formatAggregateSummary(summary);
 
     return Container(
       margin: Space.t.t12,
-      padding: Space.sym(12, 8),
+      padding: hasActivity ? Space.sym(12, 10) : Space.sym(12, 8),
       decoration: BoxDecoration(
         color: AppTheme.c.background,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppTheme.c.border, width: 1),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                style: AppText.b2.cl(AppTheme.c.subText),
-                children: [
-                  TextSpan(
-                    text: '$dateLabel · ',
-                    style: AppText.b2b.cl(AppTheme.c.text),
+      child: hasActivity
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            dateLabel,
+                            style: AppText.b2b.cl(AppTheme.c.text),
+                          ),
+                          _MomentumBadge(
+                            percent: summary!.momentumPercent,
+                            isUnbroken: summary!.isUnbroken,
+                          ),
+                        ],
+                      ),
+                    ),
+                    _DismissButton(onDismiss: onDismiss),
+                  ],
+                ),
+                Space.y.t04,
+                Text(
+                  countsText,
+                  style: AppText.b2.cl(AppTheme.c.subText),
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      style: AppText.b2.cl(AppTheme.c.subText),
+                      children: [
+                        TextSpan(
+                          text: '$dateLabel · ',
+                          style: AppText.b2b.cl(AppTheme.c.text),
+                        ),
+                        const TextSpan(text: 'No activity logged'),
+                      ],
+                    ),
                   ),
-                  TextSpan(text: countsText),
-                ],
-              ),
+                ),
+                _DismissButton(onDismiss: onDismiss),
+              ],
             ),
-          ),
-          GestureDetector(
-            onTap: onDismiss,
-            behavior: HitTestBehavior.opaque,
-            child: Padding(
-              padding: const EdgeInsets.all(2),
-              child: Icon(
-                Icons.close_rounded,
-                size: 16,
-                color: AppTheme.c.subText,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
   String _formatAggregateSummary(ActivityDaySummary? s) {
-    if (s == null || (s.habitsTotal == 0 && s.tasksTotal == 0)) {
+    if (s == null || !s.hasEligible) {
       return 'No activity logged';
     }
     final parts = <String>[];
@@ -241,5 +264,67 @@ class _DayPeekBanner extends StatelessWidget {
       parts.add('${s.tasksDone}/${s.tasksTotal} tasks');
     }
     return parts.isEmpty ? 'No activity logged' : parts.join(' · ');
+  }
+}
+
+class _DismissButton extends StatelessWidget {
+  final VoidCallback onDismiss;
+
+  const _DismissButton({required this.onDismiss});
+
+  @override
+  Widget build(BuildContext context) {
+    App.init(context);
+    return GestureDetector(
+      onTap: onDismiss,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.all(2),
+        child: Icon(
+          Icons.close_rounded,
+          size: 16,
+          color: AppTheme.c.subText,
+        ),
+      ),
+    );
+  }
+}
+
+class _MomentumBadge extends StatelessWidget {
+  final int percent;
+  final bool isUnbroken;
+
+  const _MomentumBadge({
+    required this.percent,
+    required this.isUnbroken,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    App.init(context);
+    final Color foreground;
+    final Color background;
+    if (isUnbroken) {
+      foreground = AppTheme.c.success;
+      background = AppTheme.c.success.withValues(alpha: 0.14);
+    } else if (percent > 0) {
+      foreground = AppTheme.c.accent;
+      background = AppTheme.c.accent.withValues(alpha: 0.14);
+    } else {
+      foreground = AppTheme.c.subText;
+      background = AppTheme.c.subBackground;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        '$percent% momentum',
+        style: AppText.l1b.cl(foreground),
+      ),
+    );
   }
 }
