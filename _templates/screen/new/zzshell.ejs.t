@@ -1,3 +1,3 @@
 ---
-sh: "dart format lib/ui/screens/<%= h.changeCase.snake(name) %> lib/router test/screens/<%= h.changeCase.snake(name) %>"
+sh: "dart format lib/features/core/<%= h.changeCase.snake(feature || name) %>/views/<%= h.changeCase.snake(name) %> lib/router test/features/<%= h.changeCase.snake(feature || name) %>"
 ---

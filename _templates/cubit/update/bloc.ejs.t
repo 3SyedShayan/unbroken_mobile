@@ -1,11 +1,10 @@
 ---
 inject: true
-before: Future<void>
-to: "lib/blocs/<%= h.changeCase.snake(name) %>/cubit.dart"
+before: void reset
+to: "lib/features/core/<%= h.changeCase.snake(name) %>/viewmodel/cubit.dart"
 ---
 <% pascal = h.changeCase.pascal(name) %>
 <% args.forEach(function(arg){ %>
-<% pModule = h.changeCase.pascal(arg.module) %>
 <% cModule = h.changeCase.camel(arg.module) %>
 <% model = h.changeCase.pascal(arg.model) %>
   Future<void> <%= cModule %>() async {
@@ -15,7 +14,8 @@ to: "lib/blocs/<%= h.changeCase.snake(name) %>/cubit.dart"
       ),
     );
     try {
-      final data = await <%= pascal %>Repo.ins.<%= cModule %>();
+      final raw = await _repo.<%= cModule %>();
+      final data = <%= model %>.fromJson(raw);
       emit(
         state.copyWith(
           <%= cModule %>: state.<%= cModule %>.toSuccess(data: data),
@@ -25,6 +25,14 @@ to: "lib/blocs/<%= h.changeCase.snake(name) %>/cubit.dart"
       emit(
         state.copyWith(
           <%= cModule %>: state.<%= cModule %>.toFailed(fault: e),
+        ),
+      );
+    } catch (e, s) {
+      emit(
+        state.copyWith(
+          <%= cModule %>: state.<%= cModule %>.toFailed(
+            fault: Fault.fromObjectAndStackTrace(e, s),
+          ),
         ),
       );
     }

@@ -1,12 +1,12 @@
 ---
 inject: true
 after: /// --- repo functions --- ///
-to: "lib/repos/<%= h.changeCase.snake(name) %>/<%= h.changeCase.snake(name) %>_repo.dart"
+to: "lib/features/core/<%= h.changeCase.snake(name) %>/repositories/<%= h.changeCase.snake(name) %>_repo.dart"
 ---
 <% pascal = h.changeCase.pascal(name) %>
 <% args.forEach(function(arg){ %>
 <% cModule = h.changeCase.camel(arg.module) %>
-<% model = h.changeCase.pascal(arg.model) %>
-  Future<<%= model %>> <%= cModule %>() => _<%= pascal %>Provider.<%= cModule %>();
+  Future<Map<String, dynamic>> <%= cModule %>() =>
+      _<%= pascal %>Provider.<%= cModule %>();
 
 <% }); %>

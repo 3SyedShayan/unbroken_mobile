@@ -1,8 +1,8 @@
 ---
 inject: true
 after: root-def-constructor
-to: "lib/blocs/<%= h.changeCase.snake(name) %>/state.dart"
+to: "lib/features/core/<%= h.changeCase.snake(name) %>/viewmodel/state.dart"
 ---
 <%_ args.forEach(function(arg){ _%>
-<%= h.changeCase.camel(arg.module); %> = BlocState(),
+        <%= h.changeCase.camel(arg.module); %> = BlocState(),
 <%_ }); _%>

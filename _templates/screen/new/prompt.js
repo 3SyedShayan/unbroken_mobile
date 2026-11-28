@@ -1,19 +1,22 @@
-// see types of prompts:
-// https://github.com/enquirer/enquirer/tree/master/examples
-//
-
 module.exports = {
   prompt: ({ prompter, args }) => {
-    // Non-interactive: hygen screen new my_screen --formData false
-    //                  hygen screen new my_screen --formData true --formKeys "email,name" --widgets "header"
+    // Non-interactive: hygen screen new my_screen --feature my_feature --formData false
+    //                  hygen screen new my_screen --feature my_feature --formData true --formKeys "email,name" --widgets "header"
     if (args.formData !== undefined) {
       return Promise.resolve({
+        feature: args.feature || args.name,
         formData: args.formData === 'true',
         formKeys: args.formKeys ? args.formKeys.split(',') : [],
         widgets: args.widgets ? args.widgets.split(',') : [],
       });
     }
     return prompter.prompt([
+      {
+        type: 'input',
+        name: 'feature',
+        message: 'Feature folder name (defaults to screen name):',
+        initial: args.name,
+      },
       {
         type: 'confirm',
         name: 'formData',
@@ -41,5 +44,3 @@ module.exports = {
     ]);
   },
 };
-
-

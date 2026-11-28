@@ -1,8 +1,8 @@
 ---
 sh: |
-  mkdir -p "lib/ui/screens/<%= h.changeCase.snake(name) %>/widgets"
+  mkdir -p "lib/features/core/<%= h.changeCase.snake(feature || name) %>/views/<%= h.changeCase.snake(name) %>/widgets"
   <% widgets.forEach(function(widget) { %>
-  cat > "lib/ui/screens/<%= h.changeCase.snake(name) %>/widgets/_<%= h.changeCase.snake(widget) %>.dart" << 'EOF' 2>/dev/null
+  cat > "lib/features/core/<%= h.changeCase.snake(feature || name) %>/views/<%= h.changeCase.snake(name) %>/widgets/_<%= h.changeCase.snake(widget) %>.dart" << 'EOF' 2>/dev/null
   part of '../<%= h.changeCase.snake(name) %>.dart';
 
   class _<%= h.changeCase.pascal(widget) %> extends StatelessWidget {
@@ -10,7 +10,8 @@ sh: |
 
     @override
     Widget build(BuildContext context) {
-      return Container();
+      App.init(context);
+      return const SizedBox.shrink();
     }
   }
   EOF

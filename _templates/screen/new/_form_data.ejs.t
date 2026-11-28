@@ -1,5 +1,5 @@
 ---
-to: "<%= formData ? `lib/ui/screens/${h.changeCase.snake(name)}/static/_form_data.dart` : null %>"
+to: "<%= formData ? `lib/features/core/${h.changeCase.snake(feature || name)}/views/${h.changeCase.snake(name)}/static/_form_data.dart` : null %>"
 ---
 part of '../<%= h.changeCase.snake(name) %>.dart';
 
@@ -11,12 +11,10 @@ class _FormData {
 
     return {
 <% if (formKeys.length) { %>
-
 <% formKeys.forEach(function(key){ %>
-      _FormKeys.<%= h.changeCase.camelCase(key) %>: '<%= h.changeCase.pascal(key) %>', <% }); %>
-
+      _FormKeys.<%= h.changeCase.camelCase(key) %>: '<%= h.changeCase.pascal(key) %>',<% }); %>
 <% } else { %>
-      'key': 'value', <% } %>
+      'key': 'value',<% } %>
     };
   }
 }

@@ -29,11 +29,11 @@ const screenName = {
 const screenCrudUI = {
   type: 'input',
   name: 'arg',
-  message: 'Write args in bloc:module:state format',
+  message: 'Write args in cubit:module:state format',
   result: (data) => {
     const split = data.split(':');
     return {
-      bloc: split[0],
+      cubit: split[0],
       module: split[1],
       state: split[2],
     };

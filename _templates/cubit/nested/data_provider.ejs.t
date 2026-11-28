@@ -1,5 +1,5 @@
 ---
-to: "lib/repos/<%= h.changeCase.snake(name) %>/<%= h.changeCase.snake(name) %>_data_provider.dart"
+to: "lib/features/core/<%= h.changeCase.snake(name) %>/repositories/<%= h.changeCase.snake(name) %>_data_provider.dart"
 ---
 <% pascal = h.changeCase.pascal(name) %>
 part of '<%= h.changeCase.snake(name) %>_repo.dart';
@@ -7,11 +7,10 @@ part of '<%= h.changeCase.snake(name) %>_repo.dart';
 class _<%= pascal %>Provider {
 <% args.forEach(function(arg){ %>
 <% cModule = h.changeCase.camel(arg.module) %>
-<% model = h.changeCase.pascal(arg.model) %>
-  static Future<<%= model %>> <%= cModule %>() async {
+  static Future<Map<String, dynamic>> <%= cModule %>() async {
     try {
       final raw = <String, dynamic>{};
-      return <%= model %>.fromJson(raw);
+      return _<%= pascal %>Parser.<%= cModule %>(raw);
     } catch (e, st) {
       if (e is http.ClientException) {
         throw HttpFault.fromClientException(e, st);
@@ -20,6 +19,5 @@ class _<%= pascal %>Provider {
       throw UnknownFault('Something went wrong!', st);
     }
   }
-
 <% }); %>
 }

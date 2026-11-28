@@ -1,8 +1,8 @@
 ---
-to: "lib/ui/screens/<%= h.changeCase.snake(name) %>/listeners/_<%= h.changeCase.snake(arg.state) %>.dart"
+to: "lib/features/core/<%= h.changeCase.snake(feature || name) %>/views/<%= h.changeCase.snake(name) %>/listeners/_<%= h.changeCase.snake(arg.state) %>.dart"
 ---
 part of '../<%= h.changeCase.snake(name) %>.dart';
-<% bloc = h.changeCase.pascal(arg.cubit) %>
+<% cubit = h.changeCase.pascal(arg.cubit) %>
 <% module = h.changeCase.camel(arg.module) %>
 
 class _<%= h.changeCase.pascal(arg.state) %>Listener extends StatelessWidget {
@@ -10,14 +10,14 @@ class _<%= h.changeCase.pascal(arg.state) %>Listener extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocListener< <%= bloc %>Cubit, <%= bloc %>State>(
+    return BlocListener<<%= cubit %>Cubit, <%= cubit %>State>(
       listenWhen: (a, b) => a.<%= module %> != b.<%= module %>,
-      listener: (_, state) {
+      listener: (context, state) {
         if (state.<%= module %>.isFailed) {
-          UIFlash.error(context, state.<%= module %>.errorMessage);
+          AppSnackbars.error(state.<%= module %>.errorMessage);
         }
         if (state.<%= module %>.isSuccess) {
-          UIFlash.success(context, 'Request completed successfully');
+          AppSnackbars.success('Request completed successfully');
         }
       },
       child: const SizedBox.shrink(),
