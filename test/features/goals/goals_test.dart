@@ -1,69 +1,85 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:unbroken_mobile/features/core/goals/domain/goal_cadence.dart';
+import 'package:unbroken_mobile/features/core/goals/domain/goal_category.dart';
+import 'package:unbroken_mobile/features/core/goals/domain/goal_horizon.dart';
+import 'package:unbroken_mobile/features/core/goals/domain/goal_horizon_style.dart';
 import 'package:unbroken_mobile/features/core/goals/domain/goal_period_helper.dart';
+import 'package:unbroken_mobile/features/core/goals/models/custom_goal_horizon.dart';
 import 'package:unbroken_mobile/features/core/goals/models/goal.dart';
-import 'package:unbroken_mobile/features/core/goals/models/goal_folder.dart';
 import 'package:unbroken_mobile/features/core/goals/repositories/goals_repo.dart';
 import 'package:unbroken_mobile/features/core/goals/viewmodel/cubit.dart';
 
 class _FakeGoalsRepo extends GoalsRepo {
   _FakeGoalsRepo() : super.test();
 
-  final List<Map<String, dynamic>> folders = [];
+  final List<Map<String, dynamic>> horizons = [];
   final List<Map<String, dynamic>> goals = [];
-  bool? lastFolderIsUpdate;
-  bool? lastGoalIsUpdate;
-
-  final _foldersController =
+  final List<String> savedCategories = [];
+  final _horizonsController =
       StreamController<List<Map<String, dynamic>>>.broadcast();
   final _goalsController =
       StreamController<List<Map<String, dynamic>>>.broadcast();
 
+  bool shouldThrowOnWrite = false;
+  int upsertHorizonCalls = 0;
+  int deleteHorizonCalls = 0;
+  int upsertGoalCalls = 0;
+  int deleteGoalCalls = 0;
+  int deleteGoalsCalls = 0;
+
   @override
-  Stream<List<Map<String, dynamic>>> observeFolders(String uid) {
-    scheduleMicrotask(() => _foldersController.add(List.from(folders)));
-    return _foldersController.stream;
+  Stream<List<Map<String, dynamic>>> observeHorizons(String uid) {
+    scheduleMicrotask(() => _horizonsController.add(List.from(horizons)));
+    return _horizonsController.stream;
   }
 
   @override
-  Stream<List<Map<String, dynamic>>> observeGoals(
-    String uid, {
-    String? folderId,
-  }) {
-    scheduleMicrotask(() {
-      if (folderId != null) {
-        _goalsController.add(
-            goals.where((g) => g['folderId'] == folderId).toList());
-      } else {
-        _goalsController.add(List.from(goals));
-      }
-    });
+  Stream<List<Map<String, dynamic>>> observeGoals(String uid) {
+    scheduleMicrotask(() => _goalsController.add(List.from(goals)));
     return _goalsController.stream;
   }
 
   @override
-  Future<void> upsertFolder(
+  Future<void> upsertHorizon(
     String uid,
-    Map<String, dynamic> folderData, {
+    Map<String, dynamic> horizonData, {
     bool isUpdate = false,
   }) async {
-    lastFolderIsUpdate = isUpdate;
-    final idx = folders.indexWhere((f) => f['id'] == folderData['id']);
+    upsertHorizonCalls++;
+    if (shouldThrowOnWrite) throw Exception('write error');
+    final idx = horizons.indexWhere((h) => h['id'] == horizonData['id']);
     if (idx >= 0) {
-      folders[idx] = Map.from(folderData);
+      horizons[idx] = Map.from(horizonData);
     } else {
-      folders.add(Map.from(folderData));
+      horizons.add(Map.from(horizonData));
     }
-    _foldersController.add(List.from(folders));
+    _horizonsController.add(List.from(horizons));
   }
 
   @override
-  Future<void> deleteFolder(String uid, String folderId) async {
-    folders.removeWhere((f) => f['id'] == folderId);
-    goals.removeWhere((g) => g['folderId'] == folderId);
-    _foldersController.add(List.from(folders));
+  Future<void> deleteHorizon(
+    String uid,
+    String horizonId, {
+    required bool moveGoalsToMonthly,
+  }) async {
+    deleteHorizonCalls++;
+    if (shouldThrowOnWrite) throw Exception('delete error');
+    horizons.removeWhere((h) => h['id'] == horizonId);
+    if (moveGoalsToMonthly) {
+      for (var i = 0; i < goals.length; i++) {
+        if (goals[i]['customHorizonId'] == horizonId) {
+          goals[i] = {
+            ...goals[i],
+            'horizon': 'monthly',
+            'customHorizonId': null,
+          };
+        }
+      }
+    } else {
+      goals.removeWhere((g) => g['customHorizonId'] == horizonId);
+    }
+    _horizonsController.add(List.from(horizons));
     _goalsController.add(List.from(goals));
   }
 
@@ -73,7 +89,8 @@ class _FakeGoalsRepo extends GoalsRepo {
     Map<String, dynamic> goalData, {
     bool isUpdate = false,
   }) async {
-    lastGoalIsUpdate = isUpdate;
+    upsertGoalCalls++;
+    if (shouldThrowOnWrite) throw Exception('goal write error');
     final idx = goals.indexWhere((g) => g['id'] == goalData['id']);
     if (idx >= 0) {
       goals[idx] = Map.from(goalData);
@@ -85,77 +102,154 @@ class _FakeGoalsRepo extends GoalsRepo {
 
   @override
   Future<void> deleteGoal(String uid, String goalId) async {
+    deleteGoalCalls++;
+    if (shouldThrowOnWrite) throw Exception('goal delete error');
     goals.removeWhere((g) => g['id'] == goalId);
     _goalsController.add(List.from(goals));
   }
 
+  @override
+  Future<void> deleteGoals(String uid, List<String> goalIds) async {
+    deleteGoalsCalls++;
+    if (shouldThrowOnWrite) throw Exception('goals bulk delete error');
+    final set = goalIds.toSet();
+    goals.removeWhere((g) => set.contains(g['id']));
+    _goalsController.add(List.from(goals));
+  }
+
+  @override
+  Future<List<String>> loadSavedCategories() async => List.from(savedCategories);
+
+  @override
+  Future<void> saveCategories(List<String> categories) async {
+    savedCategories
+      ..clear()
+      ..addAll(categories);
+  }
+
+  @override
+  Future<void> clearSavedCategories() async {
+    savedCategories.clear();
+  }
+
   void dispose() {
-    _foldersController.close();
+    _horizonsController.close();
     _goalsController.close();
   }
 }
 
 void main() {
-  group('Goal Models & Cadence Serialization', () {
-    test('GoalCadence provides expected labels and default emojis', () {
-      expect(GoalCadence.weekly.label, 'Weekly');
-      expect(GoalCadence.weekly.defaultEmoji, '📅');
-
-      expect(GoalCadence.monthly.label, 'Monthly');
-      expect(GoalCadence.monthly.defaultEmoji, '🗓️');
-
-      expect(GoalCadence.weekend.label, 'Weekend');
-      expect(GoalCadence.weekend.defaultEmoji, '🏖️');
-
-      expect(GoalCadence.custom.label, 'Custom');
-      expect(GoalCadence.custom.defaultEmoji, '🎯');
+  group('Goal Models & Domain Helpers', () {
+    test('GoalHorizonType provides expected labels and displayTitles', () {
+      expect(GoalHorizonType.weekly.label, 'Weekly');
+      expect(GoalHorizonType.weekly.displayTitle, 'This Week');
+      expect(GoalHorizonType.monthly.label, 'Monthly');
+      expect(GoalHorizonType.monthly.displayTitle, 'This Month');
+      expect(GoalHorizonType.custom.label, 'Custom');
+      expect(GoalHorizonType.custom.displayTitle, 'Custom');
     });
 
-    test('GoalFolder serializes and deserializes correctly', () {
-      final folder = GoalFolder(
-        id: 'gf_123',
-        name: 'This Week',
-        cadence: GoalCadence.weekly,
-        emoji: '📅',
-        colorHex: '#E2603A',
+    test('CustomGoalHorizon serializes and deserializes cleanly', () {
+      final horizon = CustomGoalHorizon(
+        id: 'gh_1',
+        name: 'Q2 Launch',
+        startDateKey: '2026-04-01',
+        endDateKey: '2026-06-30',
+        iconKey: 'rocket',
+        colorHex: '#5E5CE6',
         sortOrder: 0,
-        createdAt: DateTime(2026, 11, 21),
+        createdAt: DateTime(2026, 4, 1),
       );
-
-      final json = folder.toJson();
-      expect(json['id'], 'gf_123');
-      expect(json['name'], 'This Week');
-      expect(json['cadence'], 'weekly');
-
-      final reconstructed = GoalFolder.fromJson(json);
-      expect(reconstructed.id, folder.id);
-      expect(reconstructed.name, folder.name);
-      expect(reconstructed.cadence, GoalCadence.weekly);
+      final json = horizon.toJson();
+      final reconstructed = CustomGoalHorizon.fromJson(json);
+      expect(reconstructed.id, 'gh_1');
+      expect(reconstructed.name, 'Q2 Launch');
+      expect(reconstructed.startDateKey, '2026-04-01');
+      expect(reconstructed.endDateKey, '2026-06-30');
+      expect(reconstructed.iconKey, 'rocket');
+      expect(reconstructed.colorHex, '#5E5CE6');
     });
 
-    test('Goal serializes and deserializes correctly', () {
+    test('Goal serializes with horizon, customHorizonId, category, and targetDateKey', () {
       final goal = Goal(
-        id: 'g_456',
-        folderId: 'gf_123',
-        title: 'Ship Goals Feature',
-        isCompleted: false,
-        createdAt: DateTime(2026, 11, 21),
+        id: 'g_1',
+        title: 'Launch redesign',
+        horizon: GoalHorizonType.custom,
+        customHorizonId: 'gh_1',
+        category: 'Work',
+        notes: 'Finish tests',
+        targetDateKey: '2026-05-01',
+        isCompleted: true,
+        completedAt: DateTime(2026, 4, 20),
+      );
+      final json = goal.toJson();
+      final reconstructed = Goal.fromJson(json);
+      expect(reconstructed.id, 'g_1');
+      expect(reconstructed.horizon, GoalHorizonType.custom);
+      expect(reconstructed.customHorizonId, 'gh_1');
+      expect(reconstructed.category, 'Work');
+      expect(reconstructed.targetDateKey, '2026-05-01');
+      expect(reconstructed.isCompleted, isTrue);
+    });
+
+    test('GoalCategory sanitizes, deduplicates case-insensitively, and assigns deterministic colors', () {
+      expect(GoalCategory.sanitize('   '), isNull);
+      expect(GoalCategory.sanitize('  Fitness  '), 'Fitness');
+      expect(
+        GoalCategory.mergeAvailable(
+          ['Work', 'fitness'],
+          [
+            Goal(id: 'g1', title: 'A', category: 'FITNESS'),
+            Goal(id: 'g2', title: 'B', category: 'Health'),
+          ],
+        ),
+        ['fitness', 'Health', 'Work'],
+      );
+      expect(GoalCategory.colorFor('Work'), GoalCategory.colorFor('work'));
+    });
+
+    test('GoalPeriodHelper generates UUID v4 IDs and countdown summaries', () {
+      final gId = GoalPeriodHelper.generateGoalId();
+      final hId = GoalPeriodHelper.generateHorizonId();
+      expect(gId, startsWith('g_'));
+      expect(gId.length, 38);
+      expect(hId, startsWith('gh_'));
+      expect(hId.length, 39);
+
+      final monday = DateTime(2026, 11, 23); // Monday
+      expect(
+        GoalPeriodHelper.weeklyCountdownLabel(monday, weekStartsMonday: true),
+        '7d left',
+      );
+      expect(
+        GoalPeriodHelper.monthlyCountdownLabel(DateTime(2026, 11, 30)),
+        'Last day of Nov',
       );
 
-      final json = goal.toJson();
-      expect(json['id'], 'g_456');
-      expect(json['folderId'], 'gf_123');
-      expect(json['title'], 'Ship Goals Feature');
-      expect(json['isCompleted'], false);
+      final custom = CustomGoalHorizon(
+        id: 'gh_1',
+        name: 'Sprint',
+        startDateKey: '2026-11-20',
+        endDateKey: '2026-11-25',
+      );
+      final activeSummary = GoalPeriodHelper.customTimelineSummary(custom, monday);
+      expect(activeSummary.rangeLabel, 'Nov 20 – Nov 25');
+      expect(activeSummary.countdownLabel, '3d left');
+      expect(activeSummary.isEnded, isFalse);
 
-      final reconstructed = Goal.fromJson(json);
-      expect(reconstructed.id, goal.id);
-      expect(reconstructed.title, goal.title);
-      expect(reconstructed.isCompleted, isFalse);
+      final endedSummary = GoalPeriodHelper.customTimelineSummary(
+        custom,
+        DateTime(2026, 11, 28),
+      );
+      expect(endedSummary.countdownLabel, 'Ended');
+      expect(endedSummary.isEnded, isTrue);
+
+      expect(GoalHorizonStyle.iconFor('rocket'), isNotNull);
+      expect(GoalHorizonStyle.iconFor('unknown'), GoalHorizonStyle.icons['flag']);
     });
   });
 
-  group('GoalsCubit Operations & Progress Calculation', () {
+  group('GoalsCubit CRUD & Horizon Transitions', () {
     late _FakeGoalsRepo repo;
     late GoalsCubit cubit;
 
@@ -164,271 +258,137 @@ void main() {
       cubit = GoalsCubit(repo: repo);
     });
 
-    tearDown(() {
-      cubit.close();
+    tearDown(() async {
+      await cubit.close();
       repo.dispose();
     });
 
-    test('starts observing and loads empty state initially', () async {
-      cubit.startObserving('user_1');
-      await pumpEventQueue();
-
-      expect(cubit.state.folders, isEmpty);
+    test('startObserving resolves fetch success on goals snapshot even with 0 custom horizons', () async {
+      cubit.startObserving('u1@example.com');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(cubit.state.fetch.isSuccess, isTrue);
+      expect(cubit.state.customHorizons, isEmpty);
       expect(cubit.state.goals, isEmpty);
-      expect(cubit.state.selectedFolder, isNull);
     });
 
-    test('creates a folder and automatically selects it', () async {
-      cubit.startObserving('user_1');
-      await pumpEventQueue();
+    test('createCustomHorizon, updateCustomHorizon, and deleteCustomHorizon with moveGoalsToMonthly', () async {
+      cubit.startObserving('u1@example.com');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
 
-      await cubit.createFolder(
-        name: 'Weekly Sprint',
-        cadence: GoalCadence.weekly,
-        emoji: '📅',
-        colorHex: '#E2603A',
+      final created = await cubit.createCustomHorizon(
+        name: 'Q2 Launch',
+        startDateKey: '2026-04-01',
+        endDateKey: '2026-06-30',
+        iconKey: 'rocket',
+        colorHex: '#5E5CE6',
       );
-      await pumpEventQueue();
+      expect(created, isNotNull);
+      expect(cubit.state.customHorizons.length, 1);
 
-      expect(cubit.state.folders.length, 1);
-      final folder = cubit.state.folders.first;
-      expect(folder.name, 'Weekly Sprint');
-      expect(folder.cadence, GoalCadence.weekly);
-      expect(cubit.state.selectedFolder?.id, folder.id);
+      await cubit.addGoal(
+        horizon: GoalHorizonType.custom,
+        customHorizonId: created!.id,
+        title: 'Ship beta',
+        category: 'Work',
+      );
+      expect(cubit.state.goals.length, 1);
+      expect(cubit.state.availableCategories, ['Work']);
+
+      await cubit.deleteCustomHorizon(created.id, moveGoalsToMonthly: true);
+      expect(cubit.state.customHorizons, isEmpty);
+      expect(cubit.state.goals.length, 1);
+      expect(cubit.state.goals.first.horizon, GoalHorizonType.monthly);
+      expect(cubit.state.goals.first.customHorizonId, isNull);
     });
 
-    test('adds goals and computes folder & overall progress accurately', () async {
-      cubit.startObserving('user_1');
-      await pumpEventQueue();
+    test('deleteCustomHorizon with moveGoalsToMonthly: false deletes linked goals', () async {
+      cubit.startObserving('u1@example.com');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
 
-      await cubit.createFolder(
-        name: 'Weekend Goals',
-        cadence: GoalCadence.weekend,
-      );
-      await pumpEventQueue();
-      final folderId = cubit.state.folders.first.id;
-
-      await cubit.addGoal(
-        folderId: folderId,
-        title: 'Run 10km',
+      final created = await cubit.createCustomHorizon(
+        name: 'Temp Sprint',
+        startDateKey: '2026-04-01',
+        endDateKey: '2026-04-14',
       );
       await cubit.addGoal(
-        folderId: folderId,
-        title: 'Read chapter 4',
+        horizon: GoalHorizonType.custom,
+        customHorizonId: created!.id,
+        title: 'Draft spec',
       );
-      await pumpEventQueue();
-
-      expect(cubit.state.goals.length, 2);
-      final initialProgress = cubit.state.folderProgress(folderId);
-      expect(initialProgress.total, 2);
-      expect(initialProgress.completed, 0);
-
-      // Toggle first goal completed
-      final firstGoal = cubit.state.goals.first;
-      await cubit.toggleGoal(firstGoal);
-      await pumpEventQueue();
-
-      final updatedProgress = cubit.state.folderProgress(folderId);
-      expect(updatedProgress.total, 2);
-      expect(updatedProgress.completed, 1);
-
-      final overall = cubit.state.overallProgress;
-      expect(overall.total, 2);
-      expect(overall.completed, 1);
-    });
-
-    test('deleting a folder cascades and deletes all contained goals', () async {
-      cubit.startObserving('user_1');
-      await pumpEventQueue();
-
-      await cubit.createFolder(
-        name: 'Temp Folder',
-        cadence: GoalCadence.custom,
-      );
-      await pumpEventQueue();
-      final folderId = cubit.state.folders.first.id;
-
-      await cubit.addGoal(
-        folderId: folderId,
-        title: 'Temp Goal 1',
-      );
-      await pumpEventQueue();
       expect(cubit.state.goals.length, 1);
 
-      await cubit.deleteFolder(folderId);
-      await pumpEventQueue();
-
-      expect(cubit.state.folders, isEmpty);
+      await cubit.deleteCustomHorizon(created.id, moveGoalsToMonthly: false);
+      expect(cubit.state.customHorizons, isEmpty);
       expect(cubit.state.goals, isEmpty);
-      expect(cubit.state.selectedFolder, isNull);
-      expect(cubit.state.selectedFolderId, isNull);
     });
 
-    test('updateGoal modifies title, notes, targetDateKey and supports clearing',
-        () async {
-      cubit.startObserving('user_1');
-      await pumpEventQueue();
+    test('updateGoal moves goal between Weekly, Monthly, and Custom and clears optional fields', () async {
+      cubit.startObserving('u1@example.com');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
 
-      await cubit.createFolder(
-        name: 'Sprint',
-        cadence: GoalCadence.weekly,
+      final h = await cubit.createCustomHorizon(
+        name: 'Year 2026',
+        startDateKey: '2026-01-01',
+        endDateKey: '2026-12-31',
       );
-      await pumpEventQueue();
-      final folderId = cubit.state.folders.first.id;
-      expect(repo.lastFolderIsUpdate, isFalse);
 
-      await cubit.addGoal(folderId: folderId, title: 'Initial Title');
-      await pumpEventQueue();
-      final goal = cubit.state.goals.first;
+      final goal = await cubit.addGoal(
+        horizon: GoalHorizonType.weekly,
+        title: 'Write docs',
+        category: 'Docs',
+        notes: 'Initial note',
+        targetDateKey: '2026-12-20',
+      );
+      expect(goal, isNotNull);
 
       await cubit.updateGoal(
-        goal,
-        title: 'Updated Title',
-        notes: 'Important note',
-        targetDateKey: '2026-11-30',
-      );
-      await pumpEventQueue();
-
-      expect(repo.lastGoalIsUpdate, isTrue);
-      final updated = cubit.state.goals.first;
-      expect(updated.title, 'Updated Title');
-      expect(updated.notes, 'Important note');
-      expect(updated.targetDateKey, '2026-11-30');
-
-      await cubit.updateGoal(
-        updated,
+        goal!,
+        title: 'Write full docs',
+        horizon: GoalHorizonType.custom,
+        customHorizonId: h!.id,
+        clearCategory: true,
         clearNotes: true,
         clearTargetDate: true,
       );
-      await pumpEventQueue();
-      final cleared = cubit.state.goals.first;
-      expect(cleared.notes, isNull);
-      expect(cleared.targetDateKey, isNull);
+
+      final updated = cubit.state.goals.first;
+      expect(updated.title, 'Write full docs');
+      expect(updated.horizon, GoalHorizonType.custom);
+      expect(updated.customHorizonId, h.id);
+      expect(updated.category, isNull);
+      expect(updated.notes, isNull);
+      expect(updated.targetDateKey, isNull);
+
+      await cubit.updateGoal(updated, horizon: GoalHorizonType.weekly);
+      expect(cubit.state.goals.first.horizon, GoalHorizonType.weekly);
+      expect(cubit.state.goals.first.customHorizonId, isNull);
     });
 
-    test('archiveFolder and unarchiveFolder update lists and selectedFolder',
-        () async {
-      cubit.startObserving('user_1');
-      await pumpEventQueue();
+    test('toggleGoal, deleteGoal, restoreGoal, and clearCompleted work cleanly', () async {
+      cubit.startObserving('u1@example.com');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
 
-      await cubit.createFolder(name: 'F1', cadence: GoalCadence.weekly);
-      await cubit.createFolder(name: 'F2', cadence: GoalCadence.monthly);
-      await pumpEventQueue();
+      final g1 = await cubit.addGoal(
+        horizon: GoalHorizonType.weekly,
+        title: 'Goal 1',
+      );
+      final g2 = await cubit.addGoal(
+        horizon: GoalHorizonType.monthly,
+        title: 'Goal 2',
+      );
 
-      final f2 = cubit.state.folders.last;
-      expect(cubit.state.selectedFolder?.id, f2.id);
+      await cubit.toggleGoal(g1!);
+      expect(cubit.state.goals.firstWhere((g) => g.id == g1.id).isCompleted, isTrue);
 
-      await cubit.archiveFolder(f2);
-      await pumpEventQueue();
-      expect(repo.lastFolderIsUpdate, isTrue);
-      expect(cubit.state.activeFolders.length, 1);
-      expect(cubit.state.archivedFolders.length, 1);
-      expect(cubit.state.selectedFolder?.name, 'F1');
-
-      await cubit.unarchiveFolder(cubit.state.archivedFolders.first);
-      await pumpEventQueue();
-      expect(cubit.state.activeFolders.length, 2);
-      expect(cubit.state.archivedFolders, isEmpty);
-      expect(cubit.state.selectedFolder?.name, 'F2');
-    });
-
-    test('deleteGoal and restoreGoal support undo workflow', () async {
-      cubit.startObserving('user_1');
-      await pumpEventQueue();
-
-      await cubit.createFolder(name: 'F1', cadence: GoalCadence.custom);
-      await pumpEventQueue();
-      final folderId = cubit.state.folders.first.id;
-
-      await cubit.addGoal(folderId: folderId, title: 'Undoable Goal');
-      await pumpEventQueue();
-      final goal = cubit.state.goals.first;
-
-      await cubit.deleteGoal(goal.id);
-      await pumpEventQueue();
-      expect(cubit.state.goals, isEmpty);
-
-      await cubit.restoreGoal(goal);
-      await pumpEventQueue();
+      await cubit.deleteGoal(g2!.id);
       expect(cubit.state.goals.length, 1);
-      expect(cubit.state.goals.first.title, 'Undoable Goal');
-    });
-  });
 
-  group('GoalPeriodHelper', () {
-    test('generateFolderId clamps long names strictly under 64 characters', () {
-      final longName = 'A very long folder name ' * 4;
-      final id = GoalPeriodHelper.generateFolderId(
-        name: '$longName !!! ###',
-        now: DateTime(2026, 11, 23, 12, 0),
-      );
-      expect(id.length, lessThanOrEqualTo(64));
-      expect(id.startsWith('gf_'), isTrue);
-    });
+      await cubit.restoreGoal(g2);
+      expect(cubit.state.goals.length, 2);
 
-    test('periodKeyFor formats weekly, monthly, weekend, and custom', () {
-      final monday = DateTime(2026, 11, 23); // ISO W48
-      expect(GoalPeriodHelper.periodKeyFor(GoalCadence.weekly, monday), '2026-W48');
-      expect(GoalPeriodHelper.periodKeyFor(GoalCadence.monthly, monday), '2026-11');
-      expect(
-        GoalPeriodHelper.periodKeyFor(GoalCadence.weekend, monday),
-        '2026-W48-WE',
-      );
-      expect(GoalPeriodHelper.periodKeyFor(GoalCadence.custom, monday), isNull);
-    });
-
-    test('cadenceCountdownLabel handles weekly, monthly, weekend, and custom', () {
-      final monday = DateTime(2026, 11, 23);
-      expect(
-        GoalPeriodHelper.cadenceCountdownLabel(
-          GoalCadence.weekly,
-          monday,
-          weekStartsMonday: true,
-        ),
-        '7d left this week',
-      );
-      expect(
-        GoalPeriodHelper.cadenceCountdownLabel(
-          GoalCadence.monthly,
-          DateTime(2026, 11, 30),
-        ),
-        'Last day of Nov',
-      );
-      expect(
-        GoalPeriodHelper.cadenceCountdownLabel(
-          GoalCadence.weekend,
-          DateTime(2026, 11, 28), // Saturday
-        ),
-        'This weekend',
-      );
-      expect(
-        GoalPeriodHelper.cadenceCountdownLabel(GoalCadence.custom, monday),
-        isNull,
-      );
-    });
-
-    test('targetDateBadge computes urgency levels accurately', () {
-      final today = DateTime(2026, 11, 23);
-
-      final overdue = GoalPeriodHelper.targetDateBadge('2026-11-21', today)!;
-      expect(overdue.label, 'Overdue 2d');
-      expect(overdue.urgency, GoalDateUrgency.overdue);
-
-      final dueToday = GoalPeriodHelper.targetDateBadge('2026-11-23', today)!;
-      expect(dueToday.label, 'Due today');
-      expect(dueToday.urgency, GoalDateUrgency.dueSoon);
-
-      final tomorrow = GoalPeriodHelper.targetDateBadge('2026-11-24', today)!;
-      expect(tomorrow.label, 'Tomorrow');
-      expect(tomorrow.urgency, GoalDateUrgency.dueSoon);
-
-      final soon = GoalPeriodHelper.targetDateBadge('2026-11-28', today)!;
-      expect(soon.label, 'In 5d');
-      expect(soon.urgency, GoalDateUrgency.normal);
-
-      final later = GoalPeriodHelper.targetDateBadge('2026-12-15', today)!;
-      expect(later.label, 'Dec 15');
-      expect(later.urgency, GoalDateUrgency.normal);
+      await cubit.clearCompleted(ref: const GoalHorizonRef.weekly());
+      expect(cubit.state.goals.length, 1);
+      expect(cubit.state.goals.first.id, g2.id);
     });
   });
 }

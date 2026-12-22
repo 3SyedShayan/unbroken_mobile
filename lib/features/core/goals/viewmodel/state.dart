@@ -1,75 +1,112 @@
 part of 'cubit.dart';
 
 class GoalsState extends Equatable {
-  final List<GoalFolder> folders;
+  final List<CustomGoalHorizon> customHorizons;
   final List<Goal> goals;
-  final String? selectedFolderId;
-  final BlocState<List<GoalFolder>> fetch;
+  final List<String> savedCategories;
+  final BlocState<List<Goal>> fetch;
   final BlocState<void> action;
 
   const GoalsState({
-    this.folders = const [],
+    this.customHorizons = const [],
     this.goals = const [],
-    this.selectedFolderId,
+    this.savedCategories = const [],
     required this.fetch,
     required this.action,
   });
 
   GoalsState.def()
-      : folders = const [],
+      : customHorizons = const [],
         goals = const [],
-        selectedFolderId = null,
-        fetch = BlocState<List<GoalFolder>>(),
+        savedCategories = const [],
+        fetch = BlocState<List<Goal>>(),
         action = BlocState<void>();
 
   GoalsState copyWith({
-    List<GoalFolder>? folders,
+    List<CustomGoalHorizon>? customHorizons,
     List<Goal>? goals,
-    String? selectedFolderId,
-    bool clearSelectedFolderId = false,
-    BlocState<List<GoalFolder>>? fetch,
+    List<String>? savedCategories,
+    BlocState<List<Goal>>? fetch,
     BlocState<void>? action,
   }) {
     return GoalsState(
-      folders: folders ?? this.folders,
+      customHorizons: customHorizons ?? this.customHorizons,
       goals: goals ?? this.goals,
-      selectedFolderId: clearSelectedFolderId
-          ? null
-          : (selectedFolderId ?? this.selectedFolderId),
+      savedCategories: savedCategories ?? this.savedCategories,
       fetch: fetch ?? this.fetch,
       action: action ?? this.action,
     );
   }
 
-  List<GoalFolder> get activeFolders {
-    final list = folders.where((f) => !f.isArchived).toList();
-    list.sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+  List<CustomGoalHorizon> get sortedCustomHorizons {
+    final list = List<CustomGoalHorizon>.from(customHorizons);
+    list.sort((a, b) {
+      final endCmp = a.endDateKey.compareTo(b.endDateKey);
+      if (endCmp != 0) return endCmp;
+      final sortCmp = a.sortOrder.compareTo(b.sortOrder);
+      if (sortCmp != 0) return sortCmp;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
     return list;
   }
 
-  List<GoalFolder> get archivedFolders {
-    final list = folders.where((f) => f.isArchived).toList();
+  CustomGoalHorizon? customHorizonById(String? id) {
+    if (id == null || id.trim().isEmpty) return null;
+    for (final h in customHorizons) {
+      if (h.id == id) return h;
+    }
+    return null;
+  }
+
+  List<Goal> get activeGoals => _sorted(goals.where((g) => !g.isCompleted));
+
+  List<Goal> get completedGoals {
+    final list = goals.where((g) => g.isCompleted).toList();
     list.sort((a, b) {
-      final bTime = b.updatedAt ?? b.createdAt ?? DateTime(2000);
-      final aTime = a.updatedAt ?? a.createdAt ?? DateTime(2000);
+      final bTime = b.completedAt ?? b.updatedAt ?? b.createdAt ?? DateTime(2000);
+      final aTime = a.completedAt ?? a.updatedAt ?? a.createdAt ?? DateTime(2000);
       return bTime.compareTo(aTime);
     });
     return list;
   }
 
-  GoalFolder? get selectedFolder {
-    if (selectedFolderId != null) {
-      for (final f in folders) {
-        if (f.id == selectedFolderId && !f.isArchived) return f;
-      }
-    }
-    return activeFolders.firstOrNull;
+  List<Goal> goalsForHorizon(GoalHorizonRef ref) =>
+      _sorted(goals.where(ref.matchesGoal));
+
+  List<Goal> activeGoalsForHorizon(GoalHorizonRef ref) =>
+      _sorted(goals.where((g) => !g.isCompleted && ref.matchesGoal(g)));
+
+  List<Goal> completedGoalsForHorizon(GoalHorizonRef ref) {
+    final list = goals
+        .where((g) => g.isCompleted && ref.matchesGoal(g))
+        .toList();
+    list.sort((a, b) {
+      final bTime = b.completedAt ?? b.updatedAt ?? b.createdAt ?? DateTime(2000);
+      final aTime = a.completedAt ?? a.updatedAt ?? a.createdAt ?? DateTime(2000);
+      return bTime.compareTo(aTime);
+    });
+    return list;
   }
 
-  List<Goal> goalsForFolder(String folderId) {
-    final list = goals.where((g) => g.folderId == folderId).toList();
+  List<String> get availableCategories =>
+      GoalCategory.mergeAvailable(savedCategories, goals);
+
+  ({int completed, int total}) horizonCounts(GoalHorizonRef ref) {
+    final items = goals.where(ref.matchesGoal).toList();
+    final total = items.length;
+    final completed = items.where((g) => g.isCompleted).length;
+    return (completed: completed, total: total);
+  }
+
+  ({int completed, int total}) get overallProgress {
+    final total = goals.length;
+    final completed = goals.where((g) => g.isCompleted).length;
+    return (completed: completed, total: total);
+  }
+
+  static List<Goal> _sorted(Iterable<Goal> items) {
+    final list = items.toList();
     list.sort((a, b) {
-      // Uncompleted goals first, then by sortOrder, then createdAt
       if (a.isCompleted != b.isCompleted) {
         return a.isCompleted ? 1 : -1;
       }
@@ -83,27 +120,12 @@ class GoalsState extends Equatable {
     return list;
   }
 
-  List<Goal> activeGoalsForFolder(String folderId) =>
-      goalsForFolder(folderId).where((g) => !g.isCompleted).toList();
-
-  List<Goal> completedGoalsForFolder(String folderId) =>
-      goalsForFolder(folderId).where((g) => g.isCompleted).toList();
-
-  ({int completed, int total}) folderProgress(String folderId) {
-    final items = goals.where((g) => g.folderId == folderId).toList();
-    final total = items.length;
-    final completed = items.where((g) => g.isCompleted).length;
-    return (completed: completed, total: total);
-  }
-
-  ({int completed, int total}) get overallProgress {
-    final activeIds = activeFolders.map((f) => f.id).toSet();
-    final activeGoals = goals.where((g) => activeIds.contains(g.folderId)).toList();
-    final total = activeGoals.length;
-    final completed = activeGoals.where((g) => g.isCompleted).length;
-    return (completed: completed, total: total);
-  }
-
   @override
-  List<Object?> get props => [folders, goals, selectedFolderId, fetch, action];
+  List<Object?> get props => [
+        customHorizons,
+        goals,
+        savedCategories,
+        fetch,
+        action,
+      ];
 }

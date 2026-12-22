@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Goal {
 
- String get id; String get folderId; String get title; bool get isCompleted; DateTime? get completedAt; String? get notes; String? get targetDateKey; int get sortOrder; DateTime? get createdAt; DateTime? get updatedAt;
+ String get id; String get title; GoalHorizonType get horizon; String? get customHorizonId; String? get category; String? get notes; String? get targetDateKey; bool get isCompleted; DateTime? get completedAt; int get sortOrder; DateTime? get createdAt; DateTime? get updatedAt;
 /// Create a copy of Goal
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $GoalCopyWith<Goal> get copyWith => _$GoalCopyWithImpl<Goal>(this as Goal, _$ide
 @override
 bool operator ==(Object other) {
   final _this = this as Goal;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Goal&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.folderId, _this.folderId) || other.folderId == _this.folderId)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.isCompleted, _this.isCompleted) || other.isCompleted == _this.isCompleted)&&(identical(other.completedAt, _this.completedAt) || other.completedAt == _this.completedAt)&&(identical(other.notes, _this.notes) || other.notes == _this.notes)&&(identical(other.targetDateKey, _this.targetDateKey) || other.targetDateKey == _this.targetDateKey)&&(identical(other.sortOrder, _this.sortOrder) || other.sortOrder == _this.sortOrder)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Goal&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.horizon, _this.horizon) || other.horizon == _this.horizon)&&(identical(other.customHorizonId, _this.customHorizonId) || other.customHorizonId == _this.customHorizonId)&&(identical(other.category, _this.category) || other.category == _this.category)&&(identical(other.notes, _this.notes) || other.notes == _this.notes)&&(identical(other.targetDateKey, _this.targetDateKey) || other.targetDateKey == _this.targetDateKey)&&(identical(other.isCompleted, _this.isCompleted) || other.isCompleted == _this.isCompleted)&&(identical(other.completedAt, _this.completedAt) || other.completedAt == _this.completedAt)&&(identical(other.sortOrder, _this.sortOrder) || other.sortOrder == _this.sortOrder)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Goal;
-  return Object.hash(runtimeType,_this.id,_this.folderId,_this.title,_this.isCompleted,_this.completedAt,_this.notes,_this.targetDateKey,_this.sortOrder,_this.createdAt,_this.updatedAt);
+  return Object.hash(runtimeType,_this.id,_this.title,_this.horizon,_this.customHorizonId,_this.category,_this.notes,_this.targetDateKey,_this.isCompleted,_this.completedAt,_this.sortOrder,_this.createdAt,_this.updatedAt);
 }
 
 @override
 String toString() {
   final _this = this as Goal;
-  return 'Goal(id: ${_this.id}, folderId: ${_this.folderId}, title: ${_this.title}, isCompleted: ${_this.isCompleted}, completedAt: ${_this.completedAt}, notes: ${_this.notes}, targetDateKey: ${_this.targetDateKey}, sortOrder: ${_this.sortOrder}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt})';
+  return 'Goal(id: ${_this.id}, title: ${_this.title}, horizon: ${_this.horizon}, customHorizonId: ${_this.customHorizonId}, category: ${_this.category}, notes: ${_this.notes}, targetDateKey: ${_this.targetDateKey}, isCompleted: ${_this.isCompleted}, completedAt: ${_this.completedAt}, sortOrder: ${_this.sortOrder}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $GoalCopyWith<$Res>  {
   factory $GoalCopyWith(Goal value, $Res Function(Goal) _then) = _$GoalCopyWithImpl;
 @useResult
 $Res call({
- String id, String folderId, String title, bool isCompleted, DateTime? completedAt, String? notes, String? targetDateKey, int sortOrder, DateTime? createdAt, DateTime? updatedAt
+ String id, String title, GoalHorizonType horizon, String? customHorizonId, String? category, String? notes, String? targetDateKey, bool isCompleted, DateTime? completedAt, int sortOrder, DateTime? createdAt, DateTime? updatedAt
 });
 
 
@@ -71,16 +71,18 @@ class _$GoalCopyWithImpl<$Res>
 
 /// Create a copy of Goal
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? folderId = null,Object? title = null,Object? isCompleted = null,Object? completedAt = freezed,Object? notes = freezed,Object? targetDateKey = freezed,Object? sortOrder = null,Object? createdAt = freezed,Object? updatedAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? horizon = null,Object? customHorizonId = freezed,Object? category = freezed,Object? notes = freezed,Object? targetDateKey = freezed,Object? isCompleted = null,Object? completedAt = freezed,Object? sortOrder = null,Object? createdAt = freezed,Object? updatedAt = freezed,}) {
   return _then(Goal(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as String,folderId: null == folderId ? _self.folderId : folderId // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
-as String,isCompleted: null == isCompleted ? _self.isCompleted : isCompleted // ignore: cast_nullable_to_non_nullable
-as bool,completedAt: freezed == completedAt ? _self.completedAt : completedAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,notes: freezed == notes ? _self.notes : notes // ignore: cast_nullable_to_non_nullable
+as String,horizon: null == horizon ? _self.horizon : horizon // ignore: cast_nullable_to_non_nullable
+as GoalHorizonType,customHorizonId: freezed == customHorizonId ? _self.customHorizonId : customHorizonId // ignore: cast_nullable_to_non_nullable
+as String?,category: freezed == category ? _self.category : category // ignore: cast_nullable_to_non_nullable
+as String?,notes: freezed == notes ? _self.notes : notes // ignore: cast_nullable_to_non_nullable
 as String?,targetDateKey: freezed == targetDateKey ? _self.targetDateKey : targetDateKey // ignore: cast_nullable_to_non_nullable
-as String?,sortOrder: null == sortOrder ? _self.sortOrder : sortOrder // ignore: cast_nullable_to_non_nullable
+as String?,isCompleted: null == isCompleted ? _self.isCompleted : isCompleted // ignore: cast_nullable_to_non_nullable
+as bool,completedAt: freezed == completedAt ? _self.completedAt : completedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,sortOrder: null == sortOrder ? _self.sortOrder : sortOrder // ignore: cast_nullable_to_non_nullable
 as int,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
@@ -168,10 +170,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String folderId,  String title,  bool isCompleted,  DateTime? completedAt,  String? notes,  String? targetDateKey,  int sortOrder,  DateTime? createdAt,  DateTime? updatedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String title,  GoalHorizonType horizon,  String? customHorizonId,  String? category,  String? notes,  String? targetDateKey,  bool isCompleted,  DateTime? completedAt,  int sortOrder,  DateTime? createdAt,  DateTime? updatedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Goal() when $default != null:
-return $default(_that.id,_that.folderId,_that.title,_that.isCompleted,_that.completedAt,_that.notes,_that.targetDateKey,_that.sortOrder,_that.createdAt,_that.updatedAt);case _:
+return $default(_that.id,_that.title,_that.horizon,_that.customHorizonId,_that.category,_that.notes,_that.targetDateKey,_that.isCompleted,_that.completedAt,_that.sortOrder,_that.createdAt,_that.updatedAt);case _:
   return orElse();
 
 }
@@ -189,10 +191,10 @@ return $default(_that.id,_that.folderId,_that.title,_that.isCompleted,_that.comp
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String folderId,  String title,  bool isCompleted,  DateTime? completedAt,  String? notes,  String? targetDateKey,  int sortOrder,  DateTime? createdAt,  DateTime? updatedAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String title,  GoalHorizonType horizon,  String? customHorizonId,  String? category,  String? notes,  String? targetDateKey,  bool isCompleted,  DateTime? completedAt,  int sortOrder,  DateTime? createdAt,  DateTime? updatedAt)  $default,) {final _that = this;
 switch (_that) {
 case _Goal():
-return $default(_that.id,_that.folderId,_that.title,_that.isCompleted,_that.completedAt,_that.notes,_that.targetDateKey,_that.sortOrder,_that.createdAt,_that.updatedAt);case _:
+return $default(_that.id,_that.title,_that.horizon,_that.customHorizonId,_that.category,_that.notes,_that.targetDateKey,_that.isCompleted,_that.completedAt,_that.sortOrder,_that.createdAt,_that.updatedAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -209,10 +211,10 @@ return $default(_that.id,_that.folderId,_that.title,_that.isCompleted,_that.comp
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String folderId,  String title,  bool isCompleted,  DateTime? completedAt,  String? notes,  String? targetDateKey,  int sortOrder,  DateTime? createdAt,  DateTime? updatedAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String title,  GoalHorizonType horizon,  String? customHorizonId,  String? category,  String? notes,  String? targetDateKey,  bool isCompleted,  DateTime? completedAt,  int sortOrder,  DateTime? createdAt,  DateTime? updatedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _Goal() when $default != null:
-return $default(_that.id,_that.folderId,_that.title,_that.isCompleted,_that.completedAt,_that.notes,_that.targetDateKey,_that.sortOrder,_that.createdAt,_that.updatedAt);case _:
+return $default(_that.id,_that.title,_that.horizon,_that.customHorizonId,_that.category,_that.notes,_that.targetDateKey,_that.isCompleted,_that.completedAt,_that.sortOrder,_that.createdAt,_that.updatedAt);case _:
   return null;
 
 }
@@ -224,16 +226,18 @@ return $default(_that.id,_that.folderId,_that.title,_that.isCompleted,_that.comp
 @JsonSerializable()
 
 class _Goal extends Goal {
-  const _Goal({required this.id, required this.folderId, required this.title, this.isCompleted = false, this.completedAt, this.notes, this.targetDateKey, this.sortOrder = 0, this.createdAt, this.updatedAt}): super._();
+  const _Goal({required this.id, required this.title, this.horizon = GoalHorizonType.weekly, this.customHorizonId, this.category, this.notes, this.targetDateKey, this.isCompleted = false, this.completedAt, this.sortOrder = 0, this.createdAt, this.updatedAt}): super._();
   factory _Goal.fromJson(Map<String, dynamic> json) => _$GoalFromJson(json);
 
 @override final  String id;
-@override final  String folderId;
 @override final  String title;
-@override@JsonKey() final  bool isCompleted;
-@override final  DateTime? completedAt;
+@override@JsonKey() final  GoalHorizonType horizon;
+@override final  String? customHorizonId;
+@override final  String? category;
 @override final  String? notes;
 @override final  String? targetDateKey;
+@override@JsonKey() final  bool isCompleted;
+@override final  DateTime? completedAt;
 @override@JsonKey() final  int sortOrder;
 @override final  DateTime? createdAt;
 @override final  DateTime? updatedAt;
@@ -251,18 +255,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Goal&&(identical(other.id, id) || other.id == id)&&(identical(other.folderId, folderId) || other.folderId == folderId)&&(identical(other.title, title) || other.title == title)&&(identical(other.isCompleted, isCompleted) || other.isCompleted == isCompleted)&&(identical(other.completedAt, completedAt) || other.completedAt == completedAt)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.targetDateKey, targetDateKey) || other.targetDateKey == targetDateKey)&&(identical(other.sortOrder, sortOrder) || other.sortOrder == sortOrder)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Goal&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.horizon, horizon) || other.horizon == horizon)&&(identical(other.customHorizonId, customHorizonId) || other.customHorizonId == customHorizonId)&&(identical(other.category, category) || other.category == category)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.targetDateKey, targetDateKey) || other.targetDateKey == targetDateKey)&&(identical(other.isCompleted, isCompleted) || other.isCompleted == isCompleted)&&(identical(other.completedAt, completedAt) || other.completedAt == completedAt)&&(identical(other.sortOrder, sortOrder) || other.sortOrder == sortOrder)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,folderId,title,isCompleted,completedAt,notes,targetDateKey,sortOrder,createdAt,updatedAt);
+    return Object.hash(runtimeType,id,title,horizon,customHorizonId,category,notes,targetDateKey,isCompleted,completedAt,sortOrder,createdAt,updatedAt);
 }
 
 @override
 String toString() {
-    return 'Goal(id: $id, folderId: $folderId, title: $title, isCompleted: $isCompleted, completedAt: $completedAt, notes: $notes, targetDateKey: $targetDateKey, sortOrder: $sortOrder, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'Goal(id: $id, title: $title, horizon: $horizon, customHorizonId: $customHorizonId, category: $category, notes: $notes, targetDateKey: $targetDateKey, isCompleted: $isCompleted, completedAt: $completedAt, sortOrder: $sortOrder, createdAt: $createdAt, updatedAt: $updatedAt)';
 }
 
 
@@ -273,7 +277,7 @@ abstract mixin class _$GoalCopyWith<$Res> implements $GoalCopyWith<$Res> {
   factory _$GoalCopyWith(_Goal value, $Res Function(_Goal) _then) = __$GoalCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String folderId, String title, bool isCompleted, DateTime? completedAt, String? notes, String? targetDateKey, int sortOrder, DateTime? createdAt, DateTime? updatedAt
+ String id, String title, GoalHorizonType horizon, String? customHorizonId, String? category, String? notes, String? targetDateKey, bool isCompleted, DateTime? completedAt, int sortOrder, DateTime? createdAt, DateTime? updatedAt
 });
 
 
@@ -290,16 +294,18 @@ class __$GoalCopyWithImpl<$Res>
 
 /// Create a copy of Goal
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? folderId = null,Object? title = null,Object? isCompleted = null,Object? completedAt = freezed,Object? notes = freezed,Object? targetDateKey = freezed,Object? sortOrder = null,Object? createdAt = freezed,Object? updatedAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? horizon = null,Object? customHorizonId = freezed,Object? category = freezed,Object? notes = freezed,Object? targetDateKey = freezed,Object? isCompleted = null,Object? completedAt = freezed,Object? sortOrder = null,Object? createdAt = freezed,Object? updatedAt = freezed,}) {
   return _then(_Goal(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as String,folderId: null == folderId ? _self.folderId : folderId // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
-as String,isCompleted: null == isCompleted ? _self.isCompleted : isCompleted // ignore: cast_nullable_to_non_nullable
-as bool,completedAt: freezed == completedAt ? _self.completedAt : completedAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,notes: freezed == notes ? _self.notes : notes // ignore: cast_nullable_to_non_nullable
+as String,horizon: null == horizon ? _self.horizon : horizon // ignore: cast_nullable_to_non_nullable
+as GoalHorizonType,customHorizonId: freezed == customHorizonId ? _self.customHorizonId : customHorizonId // ignore: cast_nullable_to_non_nullable
+as String?,category: freezed == category ? _self.category : category // ignore: cast_nullable_to_non_nullable
+as String?,notes: freezed == notes ? _self.notes : notes // ignore: cast_nullable_to_non_nullable
 as String?,targetDateKey: freezed == targetDateKey ? _self.targetDateKey : targetDateKey // ignore: cast_nullable_to_non_nullable
-as String?,sortOrder: null == sortOrder ? _self.sortOrder : sortOrder // ignore: cast_nullable_to_non_nullable
+as String?,isCompleted: null == isCompleted ? _self.isCompleted : isCompleted // ignore: cast_nullable_to_non_nullable
+as bool,completedAt: freezed == completedAt ? _self.completedAt : completedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,sortOrder: null == sortOrder ? _self.sortOrder : sortOrder // ignore: cast_nullable_to_non_nullable
 as int,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,

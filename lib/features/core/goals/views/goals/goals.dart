@@ -1,40 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:unbroken_mobile/configs/configs.dart';
 import 'package:unbroken_mobile/features/core/auth/viewmodel/cubit.dart';
-import 'package:unbroken_mobile/features/core/focus/models/focus_item.dart';
-import 'package:unbroken_mobile/features/core/focus/viewmodel/cubit.dart';
-import 'package:unbroken_mobile/features/core/goals/domain/goal_cadence.dart';
+import 'package:unbroken_mobile/features/core/goals/domain/goal_horizon.dart';
+import 'package:unbroken_mobile/features/core/goals/domain/goal_horizon_style.dart';
 import 'package:unbroken_mobile/features/core/goals/domain/goal_period_helper.dart';
+import 'package:unbroken_mobile/features/core/goals/domain/goal_progress_calculator.dart';
+import 'package:unbroken_mobile/features/core/goals/models/custom_goal_horizon.dart';
 import 'package:unbroken_mobile/features/core/goals/models/goal.dart';
-import 'package:unbroken_mobile/features/core/goals/models/goal_folder.dart';
 import 'package:unbroken_mobile/features/core/goals/viewmodel/cubit.dart';
-import 'package:unbroken_mobile/features/core/goals/views/folder_form/folder_form.dart';
+import 'package:unbroken_mobile/features/core/goals/views/horizon_detail/horizon_detail.dart';
+import 'package:unbroken_mobile/features/core/goals/widgets/custom_horizon_sheet.dart';
+import 'package:unbroken_mobile/features/core/goals/widgets/goal_form_sheet.dart';
+import 'package:unbroken_mobile/features/core/goals/widgets/goal_horizon_badge.dart';
 import 'package:unbroken_mobile/features/core/goals/widgets/goal_tile.dart';
+import 'package:unbroken_mobile/features/core/tasks/models/upcoming_task.dart';
+import 'package:unbroken_mobile/features/core/tasks/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
 import 'package:unbroken_mobile/features/support/settings/viewmodel/cubit.dart';
-import 'package:unbroken_mobile/router/router.dart';
 import 'package:unbroken_mobile/router/routes.dart';
-import 'package:unbroken_mobile/shared/widgets/animations/animated_reorder_list.dart';
 import 'package:unbroken_mobile/shared/widgets/animations/animated_text.dart';
-import 'package:unbroken_mobile/shared/widgets/core/buttons/button.dart';
 import 'package:unbroken_mobile/shared/widgets/core/screen/screen.dart';
-import 'package:unbroken_mobile/shared/widgets/design/modals/app_modal_base.dart';
+import 'package:unbroken_mobile/shared/widgets/design/alerts/app_alert_base.dart';
 import 'package:unbroken_mobile/shared/widgets/design/shimmer/app_shimmer.dart';
 import 'package:unbroken_mobile/shared/widgets/feedback/app_snackbars.dart';
 
 part '_state.dart';
-part 'widgets/_active_folder_goals_view.dart';
-part 'widgets/_archived_folders_sheet.dart';
-part 'widgets/_empty_folders_view.dart';
-part 'widgets/_folder_banner_card.dart';
-part 'widgets/_folder_carousel.dart';
-part 'widgets/_goal_edit_sheet.dart';
+part 'widgets/_completed_goals_dropdown.dart';
 part 'widgets/_goals_header.dart';
 part 'widgets/_goals_shimmer.dart';
-part 'widgets/_quick_add_goal_bar.dart';
+part 'widgets/_horizon_list_card.dart';
 
 class GoalsScreen extends StatelessWidget {
   const GoalsScreen({super.key});
@@ -67,11 +63,15 @@ class _Body extends StatelessWidget {
           final activeDayKey = settings.activeDayKey(now);
           final isPlanningTomorrow = settings.isDayEndedEarly(now);
 
-          return BlocBuilder<FocusCubit, FocusState>(
-            builder: (context, focusState) {
-              final todayItems = focusState.focusForDay(activeDayKey).itemsList;
+          return BlocBuilder<TasksCubit, TasksState>(
+            builder: (context, tasksState) {
+              final todayItems = tasksState.tasksForDay(activeDayKey);
               final todayTitlesLower = todayItems
-                  .map((it) => it.text.trim().toLowerCase())
+                  .map((it) => it.title.trim().toLowerCase())
+                  .toSet();
+              final todayGoalIds = todayItems
+                  .map((it) => it.sourceGoalId)
+                  .whereType<String>()
                   .toSet();
 
               return BlocBuilder<GoalsCubit, GoalsState>(
@@ -85,9 +85,35 @@ class _Body extends StatelessWidget {
                     );
                   }
 
-                  final activeFolders = state.activeFolders;
-                  final archivedFolders = state.archivedFolders;
-                  final selectedFolder = state.selectedFolder;
+                  final weeklyProgress =
+                      GoalProgressCalculator.computeHorizonProgress(
+                    ref: const GoalHorizonRef.weekly(),
+                    goals: state.goals,
+                    tasks: tasksState.tasks,
+                    today: naturalToday,
+                    weekStartsMonday: settings.weekStartMonday,
+                  );
+                  final monthlyProgress =
+                      GoalProgressCalculator.computeHorizonProgress(
+                    ref: const GoalHorizonRef.monthly(),
+                    goals: state.goals,
+                    tasks: tasksState.tasks,
+                    today: naturalToday,
+                    weekStartsMonday: settings.weekStartMonday,
+                  );
+                  final customHorizons = state.sortedCustomHorizons;
+                  final customProgressList = [
+                    for (final h in customHorizons)
+                      GoalProgressCalculator.computeHorizonProgress(
+                        ref: GoalHorizonRef.custom(h.id),
+                        customHorizon: h,
+                        goals: state.goals,
+                        tasks: tasksState.tasks,
+                        today: naturalToday,
+                        weekStartsMonday: settings.weekStartMonday,
+                      ),
+                  ];
+                  final completedGoals = state.completedGoals;
 
                   return AnimatedSwitcher(
                     duration: AppProps.medium,
@@ -97,105 +123,142 @@ class _Body extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _GoalsHeader(
-                            overall: state.overallProgress,
-                            activeFolderCount: activeFolders.length,
-                            archivedCount: archivedFolders.length,
-                            onAddFolder: () =>
-                                screenState.openFolderForm(context),
-                            onOpenArchived: () =>
-                                screenState.openArchivedFolders(
-                                  context,
-                                  archivedFolders,
-                                  state.folderProgress,
-                                ),
-                          ),
-                          if (activeFolders.isEmpty)
-                            Expanded(
-                              child: _EmptyFoldersView(
-                                onAddFolder: () =>
-                                    screenState.openFolderForm(context),
-                                onQuickCreate:
-                                    (name, cadence, emoji, colorHex) =>
-                                        GoalsCubit.c(context).createFolder(
-                                          name: name,
-                                          cadence: cadence,
-                                          emoji: emoji,
-                                          colorHex: colorHex,
-                                        ),
-                              ),
-                            )
-                          else ...[
-                            _FolderCarousel(
-                              folders: activeFolders,
-                              selectedId: selectedFolder?.id,
-                              progressOf: state.folderProgress,
-                              onSelect: (id) =>
-                                  GoalsCubit.c(context).selectFolder(id),
-                              onAddFolder: () =>
-                                  screenState.openFolderForm(context),
-                              onEditFolder: (f) => screenState.openFolderForm(
-                                context,
-                                folder: f,
-                              ),
+                            activeCount: state.activeGoals.length,
+                            completedCount: completedGoals.length,
+                            onAddGoal: () => screenState.openCreateGoalSheet(
+                              context,
+                              activeDayKey: activeDayKey,
+                              isPlanningTomorrow: isPlanningTomorrow,
                             ),
-                            if (selectedFolder != null)
-                              Expanded(
-                                child: _ActiveFolderGoalsView(
-                                  folder: selectedFolder,
-                                  activeGoals: state.activeGoalsForFolder(
-                                    selectedFolder.id,
-                                  ),
-                                  completedGoals: state.completedGoalsForFolder(
-                                    selectedFolder.id,
-                                  ),
-                                  progress: state.folderProgress(
-                                    selectedFolder.id,
-                                  ),
-                                  today: naturalToday,
-                                  weekStartsMonday: settings.weekStartMonday,
-                                  showCompleted: screenState.showCompleted,
-                                  isPlanningTomorrow: isPlanningTomorrow,
-                                  todayTitlesLower: todayTitlesLower,
-                                  onToggleCompletedSection:
-                                      screenState.toggleShowCompleted,
-                                  onEditFolder: () =>
-                                      screenState.openFolderForm(
+                          ),
+                          Expanded(
+                            child: ListView(
+                              padding: Space.only(4, 20, 24, 20),
+                              children: [
+                                _HorizonListCard(
+                                  rows: [
+                                    _HorizonRowData(
+                                      ref: const GoalHorizonRef.weekly(),
+                                      badge: GoalHorizonBadge.forHorizon(
+                                        type: GoalHorizonType.weekly,
+                                      ),
+                                      title: 'This Week',
+                                      subtitle: _buildSubtitle(
+                                        countdown: weeklyProgress.countdownLabel,
+                                        completed: weeklyProgress.completedGoals,
+                                        total: weeklyProgress.totalGoals,
+                                      ),
+                                      activeCount: weeklyProgress.activeGoals,
+                                      percent: weeklyProgress.totalGoals > 0
+                                          ? weeklyProgress.percent
+                                          : null,
+                                      onTap: () => screenState.openHorizon(
                                         context,
-                                        folder: selectedFolder,
+                                        const GoalHorizonRef.weekly(),
                                       ),
-                                  onArchiveFolder: () => GoalsCubit.c(
-                                    context,
-                                  ).archiveFolder(selectedFolder),
-                                  onAddGoal: (title, targetDateKey) =>
-                                      GoalsCubit.c(context).addGoal(
-                                        folderId: selectedFolder.id,
-                                        title: title,
-                                        targetDateKey: targetDateKey,
+                                    ),
+                                    _HorizonRowData(
+                                      ref: const GoalHorizonRef.monthly(),
+                                      badge: GoalHorizonBadge.forHorizon(
+                                        type: GoalHorizonType.monthly,
                                       ),
-                                  onToggleGoal: (g) =>
-                                      GoalsCubit.c(context).toggleGoal(g),
-                                  onPushToToday: (g) => screenState.pushToToday(
-                                    context,
-                                    g,
-                                    todayItems,
-                                    now,
-                                    settings,
-                                  ),
-                                  onDeleteGoal: (g) =>
-                                      screenState.deleteWithUndo(context, g),
-                                  onTapGoal: (g) =>
-                                      screenState.openGoalEditSheet(
+                                      title: 'This Month',
+                                      subtitle: _buildSubtitle(
+                                        countdown:
+                                            monthlyProgress.countdownLabel,
+                                        completed:
+                                            monthlyProgress.completedGoals,
+                                        total: monthlyProgress.totalGoals,
+                                      ),
+                                      activeCount: monthlyProgress.activeGoals,
+                                      percent: monthlyProgress.totalGoals > 0
+                                          ? monthlyProgress.percent
+                                          : null,
+                                      onTap: () => screenState.openHorizon(
                                         context,
-                                        goal: g,
-                                        todayTitlesLower: todayTitlesLower,
-                                        isPlanningTomorrow: isPlanningTomorrow,
-                                        todayItems: todayItems,
-                                        now: now,
-                                        settings: settings,
+                                        const GoalHorizonRef.monthly(),
                                       ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                          ],
+                                Space.y.t20,
+                                _CustomHorizonsSectionHeader(
+                                  onNewHorizon: () =>
+                                      screenState.openCreateHorizonSheet(
+                                    context,
+                                  ),
+                                ),
+                                Space.y.t08,
+                                if (customHorizons.isEmpty)
+                                  _NewCustomHorizonStarterCard(
+                                    onTap: () =>
+                                        screenState.openCreateHorizonSheet(
+                                      context,
+                                    ),
+                                  )
+                                else
+                                  _HorizonListCard(
+                                    rows: [
+                                      for (var i = 0;
+                                          i < customHorizons.length;
+                                          i++)
+                                        _buildCustomRow(
+                                          context: context,
+                                          screenState: screenState,
+                                          horizon: customHorizons[i],
+                                          progress: customProgressList[i],
+                                          today: naturalToday,
+                                        ),
+                                    ],
+                                  ),
+                                if (completedGoals.isNotEmpty) ...[
+                                  Space.y.t16,
+                                  _CompletedGoalsDropdown(
+                                    completedGoals: completedGoals,
+                                    customHorizonsById: {
+                                      for (final h in customHorizons) h.id: h,
+                                    },
+                                    expanded: screenState.showCompleted,
+                                    today: naturalToday,
+                                    activeDayKey: activeDayKey,
+                                    isPlanningTomorrow: isPlanningTomorrow,
+                                    todayTitlesLower: todayTitlesLower,
+                                    todayGoalIds: todayGoalIds,
+                                    todayItems: todayItems,
+                                    tasksForGoal: tasksState.tasksForGoal,
+                                    onToggleExpand:
+                                        screenState.toggleShowCompleted,
+                                    onClearAll: () =>
+                                        screenState.confirmClearCompleted(
+                                      context,
+                                      completedGoals.length,
+                                    ),
+                                    onToggleGoal: (g) =>
+                                        GoalsCubit.c(context).toggleGoal(g),
+                                    onTapGoal: (g) =>
+                                        screenState.openEditGoalSheet(
+                                      context,
+                                      goal: g,
+                                      todayTitlesLower: todayTitlesLower,
+                                      todayGoalIds: todayGoalIds,
+                                      isPlanningTomorrow: isPlanningTomorrow,
+                                      todayItems: todayItems,
+                                      now: now,
+                                      settings: settings,
+                                    ),
+                                    onDeleteGoal: (g) =>
+                                        screenState.deleteWithUndo(context, g),
+                                    onToggleSubtask: (subtask) =>
+                                        TasksCubit.c(context).toggleTask(
+                                      subtask,
+                                      settings: settings,
+                                      activeDayKey: activeDayKey,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -205,6 +268,52 @@ class _Body extends StatelessWidget {
             },
           );
         },
+      ),
+    );
+  }
+
+  String _buildSubtitle({
+    required String countdown,
+    required int completed,
+    required int total,
+  }) {
+    if (total == 0) return countdown;
+    return '$countdown · $completed/$total done';
+  }
+
+  _HorizonRowData _buildCustomRow({
+    required BuildContext context,
+    required _ScreenState screenState,
+    required CustomGoalHorizon horizon,
+    required HorizonGoalProgress progress,
+    required DateTime today,
+  }) {
+    final timeline = GoalPeriodHelper.customTimelineSummary(horizon, today);
+    final parts = <String>[
+      if (timeline.rangeLabel.isNotEmpty) timeline.rangeLabel,
+      if (timeline.countdownLabel.isNotEmpty) timeline.countdownLabel,
+      if (progress.totalGoals > 0)
+        '${progress.completedGoals}/${progress.totalGoals} done',
+    ];
+    return _HorizonRowData(
+      ref: GoalHorizonRef.custom(horizon.id),
+      badge: GoalHorizonBadge.forHorizon(
+        type: GoalHorizonType.custom,
+        customHorizon: horizon,
+      ),
+      title: horizon.name,
+      subtitle: parts.join(' · '),
+      isWarningSubtitle: timeline.isEnded && progress.activeGoals > 0,
+      activeCount: progress.activeGoals,
+      percent: progress.totalGoals > 0 ? progress.percent : null,
+      onTap: () => screenState.openHorizon(
+        context,
+        GoalHorizonRef.custom(horizon.id),
+      ),
+      onLongPress: () => screenState.openEditHorizonSheet(
+        context,
+        horizon: horizon,
+        linkedGoalCount: progress.totalGoals,
       ),
     );
   }

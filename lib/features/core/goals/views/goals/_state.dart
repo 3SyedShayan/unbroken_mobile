@@ -25,62 +25,71 @@ class _ScreenState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void openFolderForm(BuildContext context, {GoalFolder? folder}) {
+  void openHorizon(BuildContext context, GoalHorizonRef ref) {
     Navigator.push(
       context,
-      SlideUpRoute(
-        child: FolderFormScreen(folder: folder),
-        settings: const RouteSettings(name: AppRoutes.goalFolderForm),
+      MaterialPageRoute<void>(
+        builder: (_) => GoalHorizonDetailScreen(horizonRef: ref),
+        settings: const RouteSettings(name: AppRoutes.goalHorizonDetail),
       ),
     );
   }
 
-  void openArchivedFolders(
-    BuildContext context,
-    List<GoalFolder> archivedFolders,
-    ({int completed, int total}) Function(String folderId) progressOf,
-  ) {
-    _showArchivedFoldersSheet(
+  void openCreateGoalSheet(
+    BuildContext context, {
+    required String activeDayKey,
+    required bool isPlanningTomorrow,
+  }) {
+    showGoalFormSheet(
       context,
-      folders: archivedFolders,
-      progressOf: progressOf,
-      onRestore: (f) => GoalsCubit.c(context).unarchiveFolder(f),
-      onDelete: (f) => GoalsCubit.c(context).deleteFolder(f.id),
+      initialHorizon: const GoalHorizonRef.weekly(),
+      activeDayKey: activeDayKey,
+      isPlanningTomorrow: isPlanningTomorrow,
     );
   }
 
-  void pushToToday(
-    BuildContext context,
-    Goal goal,
-    List<FocusItem> todayItems,
-    DateTime now,
-    DaySettings settings,
-  ) {
-    final alreadyExists = todayItems.any(
-      (it) => it.text.trim().toLowerCase() == goal.title.trim().toLowerCase(),
+  void openCreateHorizonSheet(BuildContext context) {
+    showCustomHorizonSheet(context);
+  }
+
+  void openEditHorizonSheet(
+    BuildContext context, {
+    required CustomGoalHorizon horizon,
+    required int linkedGoalCount,
+  }) {
+    showCustomHorizonSheet(
+      context,
+      existing: horizon,
+      linkedGoalCount: linkedGoalCount,
     );
-    if (alreadyExists) {
-      SnackbarService.instance.showInfo(
-        'Already in Today\'s Focus',
-        context: context,
-      );
-      return;
-    }
-    if (todayItems.length >= FocusCubit.maxTasks) {
-      SnackbarService.instance.showWarning(
-        'Today\'s Focus is full (${FocusCubit.maxTasks}/${FocusCubit.maxTasks}). Clear a slot first.',
-        context: context,
-      );
-      return;
-    }
-    FocusCubit.c(context).addTask(
-      text: goal.title,
-      asOf: now,
-      settings: settings,
-    );
-    SnackbarService.instance.showSuccess(
-      'Pushed "${goal.title}" to Today\'s Focus!',
-      context: context,
+  }
+
+  void openEditGoalSheet(
+    BuildContext context, {
+    required Goal goal,
+    required Set<String> todayTitlesLower,
+    required Set<String> todayGoalIds,
+    required bool isPlanningTomorrow,
+    required List<UpcomingTask> todayItems,
+    required DateTime now,
+    required DaySettings settings,
+  }) {
+    final activeDayKey = settings.activeDayKey(now);
+    showGoalFormSheet(
+      context,
+      existingGoal: goal,
+      isInToday: todayGoalIds.contains(goal.id) ||
+          todayTitlesLower.contains(goal.title.trim().toLowerCase()),
+      activeDayKey: activeDayKey,
+      isPlanningTomorrow: isPlanningTomorrow,
+      onDelete: () => deleteWithUndo(context, goal),
+      onToggleSubtask: (subtask) => TasksCubit.c(context).toggleTask(
+        subtask,
+        settings: settings,
+        activeDayKey: activeDayKey,
+      ),
+      onDeleteSubtask: (subtask) =>
+          TasksCubit.c(context).deleteTask(subtask.id),
     );
   }
 
@@ -90,7 +99,6 @@ class _ScreenState extends ChangeNotifier {
       'Deleted "${goal.title}"',
       title: null,
       context: context,
-      duration: const Duration(seconds: 4),
       action: SnackBarAction(
         label: 'Undo',
         textColor: Colors.white,
@@ -99,38 +107,28 @@ class _ScreenState extends ChangeNotifier {
     );
   }
 
-  void openGoalEditSheet(
-    BuildContext context, {
-    required Goal goal,
-    required Set<String> todayTitlesLower,
-    required bool isPlanningTomorrow,
-    required List<FocusItem> todayItems,
-    required DateTime now,
-    required DaySettings settings,
-  }) {
-    _showGoalEditSheet(
+  Future<void> confirmClearCompleted(BuildContext context, int count) async {
+    await showAppAlert<void>(
       context,
-      goal: goal,
-      isInToday: todayTitlesLower.contains(goal.title.trim().toLowerCase()),
-      isPlanningTomorrow: isPlanningTomorrow,
-      onSave: ({
-        required title,
-        notes,
-        targetDateKey,
-        required clearNotes,
-        required clearTargetDate,
-      }) =>
-          GoalsCubit.c(context).updateGoal(
-            goal,
-            title: title,
-            notes: notes,
-            targetDateKey: targetDateKey,
-            clearNotes: clearNotes,
-            clearTargetDate: clearTargetDate,
-          ),
-      onPushToToday: () =>
-          pushToToday(context, goal, todayItems, now, settings),
-      onDelete: () => deleteWithUndo(context, goal),
+      routeName: 'clear_all_completed_goals',
+      icon: Icon(Icons.cleaning_services_rounded, color: AppTheme.c.error),
+      title: 'Clear completed goals?',
+      subtitle:
+          'Remove all $count completed ${count == 1 ? 'goal' : 'goals'} across all horizons?',
+      actions: [
+        AppAlertAction(
+          label: 'Cancel',
+          onTap: () => Navigator.pop(context),
+        ),
+        AppAlertAction(
+          label: 'Clear All',
+          isDestructive: true,
+          onTap: () {
+            Navigator.pop(context);
+            GoalsCubit.c(context).clearCompleted();
+          },
+        ),
+      ],
     );
   }
 

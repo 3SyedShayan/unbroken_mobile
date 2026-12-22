@@ -1,30 +1,27 @@
 part of '../goals.dart';
 
 class _GoalsHeader extends StatelessWidget {
-  final ({int completed, int total}) overall;
-  final int activeFolderCount;
-  final int archivedCount;
-  final VoidCallback onAddFolder;
-  final VoidCallback onOpenArchived;
+  final int activeCount;
+  final int completedCount;
+  final VoidCallback onAddGoal;
 
   const _GoalsHeader({
-    required this.overall,
-    required this.activeFolderCount,
-    required this.archivedCount,
-    required this.onAddFolder,
-    required this.onOpenArchived,
+    required this.activeCount,
+    required this.completedCount,
+    required this.onAddGoal,
   });
 
   @override
   Widget build(BuildContext context) {
     App.init(context);
-    final folderLabel =
-        activeFolderCount == 1 ? '1 folder' : '$activeFolderCount folders';
-    final subtitle = overall.total > 0
-        ? '${overall.completed} of ${overall.total} completed · $folderLabel'
-        : (activeFolderCount > 0
-            ? '$folderLabel ready for goals'
-            : 'Time-horizon target folders');
+    final String subtitle;
+    if (activeCount == 0 && completedCount == 0) {
+      subtitle = 'Weekly, monthly & custom horizons';
+    } else if (completedCount > 0) {
+      subtitle = '$activeCount active · $completedCount done';
+    } else {
+      subtitle = activeCount == 1 ? '1 active goal' : '$activeCount active goals';
+    }
 
     return Padding(
       padding: Space.sym(20, 14),
@@ -45,85 +42,34 @@ class _GoalsHeader extends StatelessWidget {
             ),
           ),
           Space.x.t12,
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (archivedCount > 0) ...[
-                _ArchivedIconButton(
-                  count: archivedCount,
-                  onTap: onOpenArchived,
-                ),
-                Space.x.t08,
-              ],
-              GestureDetector(
-                onTap: onAddFolder,
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  padding: Space.sym(12, 8),
-                  decoration: BoxDecoration(
-                    color: AppTheme.c.specBackground,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppTheme.c.border, width: 1.2),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.create_new_folder_outlined,
-                        size: 18,
-                        color: AppTheme.c.accent,
-                      ),
-                      Space.x.t08,
-                      Text(
-                        '+ Folder',
-                        style: AppText.b2b.cl(AppTheme.c.accent),
-                      ),
-                    ],
-                  ),
-                ),
+          GestureDetector(
+            onTap: onAddGoal,
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              padding: Space.sym(12, 8),
+              decoration: BoxDecoration(
+                color: AppTheme.c.specBackground,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.c.border, width: 1.2),
               ),
-            ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.track_changes_rounded,
+                    size: 18,
+                    color: AppTheme.c.accent,
+                  ),
+                  Space.x.t08,
+                  Text(
+                    '+ Goal',
+                    style: AppText.b2b.cl(AppTheme.c.accent),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ArchivedIconButton extends StatelessWidget {
-  final int count;
-  final VoidCallback onTap;
-
-  const _ArchivedIconButton({required this.count, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    App.init(context);
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: Space.sym(10, 8),
-        decoration: BoxDecoration(
-          color: AppTheme.c.specBackground,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppTheme.c.border, width: 1.2),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.inventory_2_outlined,
-              size: 16,
-              color: AppTheme.c.subText,
-            ),
-            Space.x.t04,
-            Text(
-              '$count',
-              style: AppText.l1b.cl(AppTheme.c.subText),
-            ),
-          ],
-        ),
       ),
     );
   }
