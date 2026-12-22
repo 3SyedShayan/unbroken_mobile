@@ -16,7 +16,7 @@
 - [ ] 4 slides (`_WelcomeSlide`, `_PickHabitSlide`, `_RulesSlide`, `_RemindersSlide`) advance smoothly, seed chosen starter habit cleanly, and persist onboarding completion flag.
 
 ## Settings (`support/settings/views/settings/`)
-- [ ] `SettingsScreen` renders inside `HomeScreen` without nested `Scaffold`.
+- [ ] `SettingsScreen` opens from `TodayScreen`'s header via `AppRoutes.settings` with `AppPageHeader.page` back navigation and clears the navigation stack on sign-out (`pushAndClear`).
 - [ ] `_AccountCard` supports sign-in CTA or signed-in profile + sign-out confirmation via `showAppModalSheet` / `showAppAlert`.
 - [ ] `_PreferencesSection` updates theme mode (`light` / `dark` / `system`) and week-start day immediately via `SettingsCubit`.
 - [ ] `_DayTimingSection` updates logical day cutoff (`dayStartHour`) cleanly for Today & Progress calculations.

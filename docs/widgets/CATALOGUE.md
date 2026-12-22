@@ -29,7 +29,7 @@ Screen(
 )
 ```
 
-> **Single-`Scaffold` Shell Rule:** `HomeScreen` owns the single root `Screen` + `bottomNavigationBar`. Embedded tab views (`TodayScreen`, `GoalsScreen`, `ProgressScreen`, `SettingsScreen`) render their body directly without nesting another `Screen` or `Scaffold`.
+> **Single-`Scaffold` Shell Rule:** `HomeScreen` owns the single root `Screen` + `bottomNavigationBar`. Embedded tab views (`TodayScreen`, `GoalsScreen`, `ProgressScreen`) render their body directly without nesting another `Screen` or `Scaffold`.
 
 ### `AppPageHeader`
 **Path:** `lib/shared/widgets/core/header/app_page_header.dart`
@@ -98,7 +98,7 @@ AppButton(
 ### `AppActivityHeatmap`
 **Path:** `lib/shared/widgets/design/heatmap/app_activity_heatmap.dart`
 
-GitHub-style multi-shade activity heatmap supporting 1-month calendar grids (`HeatmapLayout.calendarMonth`) and multi-month week-column matrices (`HeatmapLayout.weekColumns`) across 5 intensity levels (`0..4`).
+GitHub-style multi-shade activity heatmap supporting 7-day strips (`HeatmapLayout.weekStrip`), 1-month calendar grids (`HeatmapLayout.calendarMonth`), and multi-month week-column matrices (`HeatmapLayout.weekColumns`) across 5 intensity levels (`0..4`).
 
 ```dart
 AppActivityHeatmap(
@@ -110,6 +110,21 @@ AppActivityHeatmap(
   showLegend: true,
   levelForDate: (date) => level,
   onDayTap: (date) => ...,
+)
+```
+
+### `AppLineChart`
+**Path:** `lib/shared/widgets/design/charts/app_line_chart.dart`
+
+Custom-painted monotone cubic line chart with area gradient fill, dashed `0%/50%/100%` grid & period average line, diamond milestone markers, and interactive tap/drag scrubbing.
+
+```dart
+AppLineChart(
+  points: [AppLineChartPoint(value: 80, xLabel: 'Mon', markerCount: 1)],
+  lineColor: AppTheme.c.accent,
+  averageValue: 75,
+  selectedIndex: selectedIdx,
+  onSelectIndex: (idx) => ...,
 )
 ```
 

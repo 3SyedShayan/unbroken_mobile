@@ -41,6 +41,7 @@ abstract class AppRoutes {
   static const habitDetail = '/habits/detail';
   static const habitForm = '/habits/form';
   static const goalFolderForm = '/goals/folder/form';
+  static const settings = '/settings';
 }
 ```
 

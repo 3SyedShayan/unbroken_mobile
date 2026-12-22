@@ -1,21 +1,23 @@
-# Goals & Folders Flow
+# Goals & Horizons Flow
 
-**Scope:** `lib/features/core/goals/views/goals/`, `lib/features/core/goals/views/folder_form/`, `lib/features/core/goals/viewmodel/`
+**Scope:** `lib/features/core/goals/views/goals/`, `lib/features/core/goals/views/horizon_detail/`, `lib/features/core/goals/viewmodel/`, `lib/features/core/goals/domain/`
 
 ## Screen & State Contract
-- [ ] `GoalsScreen` renders inside `HomeScreen` without a nested `Scaffold` and coordinates selection/filter ephemeral state via `_ScreenState` (selected folder index, filter, archived sheet toggle).
-- [ ] Loading state renders `_GoalsShimmer` (`AppShimmer`) transitioning smoothly to loaded folders or `_EmptyFoldersView`.
+- [ ] `GoalsScreen` renders inside `HomeScreen` without a nested `Scaffold`, showing built-in `This Week` & `This Month` rows, `MY HORIZONS` custom horizons, and a collapsible `Completed` dropdown.
+- [ ] Loading state renders `_GoalsShimmer` (`AppShimmer`) transitioning smoothly once `GoalsCubit.observeGoals` emits.
+- [ ] Tapping any horizon row pushes `GoalHorizonDetailScreen` (`/goals/horizon`) with `GoalHorizonRef`.
 
-## Folder Management
-- [ ] Horizontal `_FolderCarousel` lets users switch active folder and highlights the active banner (`_FolderBannerCard`).
-- [ ] `GoalFolderFormScreen` (`goals/views/folder_form/`) supports creating/editing folders with `_FormKeys.formKey`, cadence selector (`_CadenceSelector`), emoji picker, and color picker.
-- [ ] Archiving a folder moves it into `_ArchivedFoldersSheet` with one-tap restore and delete actions, updating Firestore & `GoalsState` cleanly.
+## Custom Horizon & Category Management
+- [ ] `showCustomHorizonSheet` creates/edits `CustomGoalHorizon` (`name`, start/end timeline + presets, curated vector `iconKey`, `colorHex`), and deleting a horizon with goals prompts to move them to `This Month` or delete both.
+- [ ] `GoalCategory` is user-created only and stored separately from `TaskCategory` (`savedGoalCategories` + `goal_items.category`).
 
-## Goal CRUD & Quick-Add
-- [ ] `_QuickAddGoalBar` validates empty/whitespace input, dispatches creation to `GoalsCubit`, and clears input cleanly on submission.
-- [ ] `GoalTile` toggles completion with `AppAnimatedCheckmark` and opens `_GoalEditSheet` for renaming, priority/cadence/notes, or deletion.
-- [ ] Deleting a goal or folder surfaces clear feedback via `SnackbarService.instance` positioned cleanly above `HomeScreen._BottomNavBar`.
+## Goal CRUD, Decomposition & Task Sync
+- [ ] `_QuickAddGoalBar` in `GoalHorizonDetailScreen` validates empty/whitespace input, supports optional Goal Category and Target Date, dispatches creation to `GoalsCubit`, and clears cleanly on submission.
+- [ ] `GoalTile` toggles completion with `AppAnimatedCheckmark`, expands inline subtasks when decomposed, and opens `showGoalFormSheet` for renaming, switching horizons, categorizing, dividing into `sourceGoalId`-linked tasks, pushing steps to Today, notes, target date, or deletion.
+- [ ] Tasks linked to a goal (`sourceGoalId`) render `GoalOriginBanner` on Today (`FocusListCard`) and `TasksScreen` (`UpcomingTaskTile`), and `_GoalTaskSyncListener` automatically updates parent goal completion when linked subtasks finish or reopen.
+- [ ] Deleting a goal surfaces Undo feedback via `SnackbarService.instance` positioned cleanly above `HomeScreen._BottomNavBar`.
 
 ## Regression Tests
 - [ ] `test/features/goals/goals_tab_test.dart`
 - [ ] `test/features/goals/goals_test.dart`
+- [ ] `test/features/goals/goal_progress_calculator_test.dart`

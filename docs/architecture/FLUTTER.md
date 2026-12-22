@@ -26,7 +26,7 @@ lib/
 │   ├── core/
 │   │   ├── auth/            # Google auth, AuthCubit, AuthRepo, LoginScreen
 │   │   ├── focus/           # Daily Focus 3, FocusCubit, FocusRepo, shared FocusListCard
-│   │   ├── goals/           # Goal folders & goals, GoalsScreen, FolderFormScreen
+│   │   ├── goals/           # Horizons & goals, GoalsScreen, GoalHorizonDetailScreen
 │   │   ├── habits/          # Habits & check-ins, HabitDetailScreen, HabitFormScreen
 │   │   ├── home/            # HomeScreen shell, TodayScreen, TodaySummaryCalculator
 │   │   ├── onboarding/      # OnboardingScreen (4-slide setup)

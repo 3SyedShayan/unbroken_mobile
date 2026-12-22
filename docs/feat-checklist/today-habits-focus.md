@@ -15,9 +15,9 @@
 - [ ] `HabitFormScreen` (`habits/views/form/`) validates via `_FormKeys.formKey`, dismisses keyboard cleanly (`keyboardHandler: true`), and creates/updates habits.
 
 ## Focus Sprint List & End Day
-- [ ] `FocusListCard` displays pinned focus items pulled from Goals or added ad-hoc (`_FocusRow`), supporting completion toggle, reorder, and removal.
+- [ ] `FocusListCard` displays pinned focus items pulled from Goals/Tasks or added ad-hoc (`_FocusRow`), supporting completion toggle, tap-to-expand inline actions (start, estimate, edit, delete), and swipe-left removal with Undo.
 - [ ] Pulling goals into Focus (`pull_goal_sheet.dart`) excludes already-pinned or archived items cleanly.
-- [ ] End Day (`end_day_sheet.dart`) summarizes completed vs. remaining habits/focus items and transitions the active day boundary cleanly.
+- [ ] End Day (`end_day_sheet.dart`) is only available from 11:00 PM through `dayEndHour` (`DaySettings.canEndDayEarly`), summarizes completed vs. remaining habits/focus items, and transitions the active day boundary cleanly while keeping `Back to <Day>` accessible if already ended.
 
 ## Regression Tests
 - [ ] `test/features/home/home_navigation_test.dart`

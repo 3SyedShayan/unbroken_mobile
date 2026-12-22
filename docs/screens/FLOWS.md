@@ -8,13 +8,15 @@
 | `LoginScreen` | `lib/features/core/auth/views/login/login.dart` | Google Sign-In + `_LoginListener` post-auth routing |
 | `OnboardingScreen` | `lib/features/core/onboarding/views/onboarding/onboarding.dart` | 4-slide first-run flow (welcome, starter habit, rules, reminders) |
 | `HomeScreen` | `lib/features/core/home/views/home/home.dart` | Thin 4-tab shell (`IndexedStack` + lazy tab mounting + `_BottomNavBar`) |
-| `TodayScreen` | `lib/features/core/home/views/today/today.dart` | Tab 0: Today's momentum hero, Focus 3 tasks, habit check-ins, End Day Early |
-| `GoalsScreen` | `lib/features/core/goals/views/goals/goals.dart` | Tab 1: Goal folders carousel, quick-add goals, push to Today, archive |
-| `ProgressScreen` | `lib/features/core/progress/views/progress/progress.dart` | Tab 2: 1M/3M/6M heatmaps, momentum stats, per-habit progress cards |
-| `SettingsScreen` | `lib/features/support/settings/views/settings/settings.dart` | Tab 3: Account sync badge, theme mode, day timing, reminders, preferences |
+| `TodayScreen` | `lib/features/core/home/views/today/today.dart` | Tab 0: Clean date/greeting header + Settings, slim single-bar progress summary (tappable work time), Today's Tasks (`FocusListCard` with all active tasks, collapsible `Completed (N)`, inline `Up next` highlight, 1-tap `Start doing`, `Plan`, `Pull`, unified `TaskDetailSheet`), daily habit check-ins (single `+ Habit` header, icon reorder), contextual bottom `End Day` footer card |
+| `TasksScreen` | `lib/features/core/tasks/views/tasks/tasks.dart` | Tab 1: Header with Filter sheet button, single-line expandable quick-add bar (reveals date/duration/category chips on focus), 4 clear buckets (slim `Today` summary card jumping to Tab 0, `Needs Attention` with `Move all to Today`, `Upcoming`, `Someday`) + collapsible `Completed (N)`, calm 2-line `UpcomingTaskTile` rows, unified `TaskDetailSheet` |
+| `DayPlanScreen` | `lib/features/core/tasks/views/day_plan/day_plan.dart` | Pushed from `TodayScreen` (`Plan` pill, `Up Next` strip, or Work Time sheet; route `/day-plan`): 24-hour logical day timeline with unscheduled task tray, 1-tap `Auto-fill`, and optional start notifications |
+| `GoalsScreen` | `lib/features/core/goals/views/goals/goals.dart` | Tab 2: Vertical horizon list (`This Week`, `This Month`, custom horizons), collapsible `Completed` dropdown, quick-create Goal & Custom Horizon |
+| `GoalHorizonDetailScreen` | `lib/features/core/goals/views/horizon_detail/horizon_detail.dart` | Pushed from `GoalsScreen` (`/goals/horizon`): quick-add bar, Goal Category filter pills, `GoalTile` cards with expandable linked Tasks, push to Today, collapsible `Completed` |
+| `ProgressScreen` | `lib/features/core/progress/views/progress/progress.dart` | Tab 3: 1W/1M/3M/6M trend line graph, slim 1-row `GoalsProgressStrip` (when goals exist), activity strip/heatmaps, per-habit progress cards |
+| `SettingsScreen` | `lib/features/support/settings/views/settings/settings.dart` | Pushed from Today header (`/settings`): Account sync badge, theme mode, day timing, reminders, preferences |
 | `HabitDetailScreen` | `lib/features/core/habits/views/detail/detail.dart` | Streak hero, stats, 7-day ring, 18-week & month backfill heatmaps |
 | `HabitFormScreen` | `lib/features/core/habits/views/form/form.dart` | Create / edit / delete habit (emoji & palette picker) |
-| `FolderFormScreen` | `lib/features/core/goals/views/folder_form/folder_form.dart` | Create / edit / archive / delete goal folder (cadence, emoji, color) |
 
 ---
 
@@ -26,7 +28,7 @@ splash ─┬─ authenticated & hasOnboarded == true  → /home
         ├─ authenticated & hasOnboarded == false → /onboarding
         └─ unauthenticated                       → /login
 ```
-`SplashScreen` (`_ScreenState`) starts `HabitsCubit`, `FocusCubit`, and `SettingsCubit` observation concurrently with the 1.2s splash delay (`SettingsCubit.startObserving` capped at 2s timeout for offline cold start).
+`SplashScreen` (`_ScreenState`) starts `HabitsCubit`, `FocusCubit`, `TasksCubit`, and `SettingsCubit` observation concurrently with the 1.2s splash delay (`SettingsCubit.startObserving` capped at 2s timeout for offline cold start).
 
 ### 2. Google Sign-In (`LoginScreen`)
 ```
@@ -44,10 +46,10 @@ Slide 0 (Welcome) → Slide 1 (Pick starter habit or push /habits/form)
 ### 4. Main App Shell (`HomeScreen`)
 ```
 HomeScreen (IndexedStack + lazy _visitedTabs)
-  ├── Tab 0: TodayScreen     (/habits/detail, /habits/form, EndDaySheet, PullGoalSheet)
-  ├── Tab 1: GoalsScreen     (lazily mounted on first tap; /goals/folder/form)
-  ├── Tab 2: ProgressScreen  (lazily mounted on first tap; expands history windows)
-  └── Tab 3: SettingsScreen  (lazily mounted on first tap; Sign Out → /login)
+  ├── Tab 0: TodayScreen     (/settings, /day-plan, /habits/detail, /habits/form, EndDaySheet, PullTaskSheet)
+  ├── Tab 1: TasksScreen     (lazily mounted on first tap; upcoming tasks & reminders)
+  ├── Tab 2: GoalsScreen     (lazily mounted on first tap; /goals/horizon)
+  └── Tab 3: ProgressScreen  (lazily mounted on first tap; expands history windows)
 ```
 
 ---
@@ -76,7 +78,7 @@ return Screen(
 
 ## Screen File Requirements
 
-### Form Screens (`HabitFormScreen`, `FolderFormScreen`)
+### Form Screens (`HabitFormScreen`)
 ```
 <screen>/
 ├── <screen>.dart         # Screen(keyboardHandler: true, ...)
@@ -87,7 +89,7 @@ return Screen(
     └── _*.dart           # Private part-file sections
 ```
 
-### Stateful View / Tab Screens (`HomeScreen`, `TodayScreen`, `GoalsScreen`, `ProgressScreen`, `SettingsScreen`, `OnboardingScreen`, `HabitDetailScreen`)
+### Stateful View / Tab Screens (`HomeScreen`, `TodayScreen`, `TasksScreen`, `GoalsScreen`, `ProgressScreen`, `SettingsScreen`, `OnboardingScreen`, `HabitDetailScreen`)
 ```
 <screen>/
 ├── <screen>.dart         # ChangeNotifierProvider<_ScreenState> + _Body
