@@ -1,7 +1,8 @@
-import 'package:unbroken_mobile/features/core/focus/models/focus_item.dart';
+import 'package:unbroken_mobile/features/core/focus/domain/task_estimate.dart';
 import 'package:unbroken_mobile/features/core/habits/domain/icon_state_resolver.dart';
 import 'package:unbroken_mobile/features/core/habits/models/entry.dart';
 import 'package:unbroken_mobile/features/core/habits/models/habit.dart';
+import 'package:unbroken_mobile/features/core/tasks/models/upcoming_task.dart';
 import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
 
 class TodaySummary {
@@ -9,11 +10,14 @@ class TodaySummary {
   final int habitsTotal;
   final int tasksCompleted;
   final int tasksTotal;
+  final int habitWorkMinutes;
+  final int remainingHabitWorkMinutes;
+  final int taskWorkMinutes;
+  final int remainingTaskWorkMinutes;
   final double combinedRatio;
   final int combinedPercent;
   final bool isUnbroken;
   final bool isAtRisk;
-  final String? atRiskCountdownLabel;
   final String greeting;
   final bool isPlanningTomorrow;
 
@@ -22,30 +26,54 @@ class TodaySummary {
     required this.habitsTotal,
     required this.tasksCompleted,
     required this.tasksTotal,
+    this.habitWorkMinutes = 0,
+    this.remainingHabitWorkMinutes = 0,
+    this.taskWorkMinutes = 0,
+    this.remainingTaskWorkMinutes = 0,
     required this.combinedRatio,
     required this.combinedPercent,
     required this.isUnbroken,
     required this.isAtRisk,
-    required this.atRiskCountdownLabel,
     required this.greeting,
     this.isPlanningTomorrow = false,
   });
+
+  int get totalWorkMinutes => habitWorkMinutes + taskWorkMinutes;
+  int get remainingWorkMinutes =>
+      remainingHabitWorkMinutes + remainingTaskWorkMinutes;
+  int get completedWorkMinutes =>
+      (totalWorkMinutes - remainingWorkMinutes).clamp(0, totalWorkMinutes);
 }
 
 abstract class TodaySummaryCalculator {
   static TodaySummary compute({
     required List<Habit> activeHabits,
     required List<Entry> entries,
-    required List<FocusItem> todayTasks,
+    required List<UpcomingTask> todayTasks,
     required DateTime now,
     required DaySettings settings,
   }) {
     final isPlanningTomorrow = settings.isDayEndedEarly(now);
     final validTasks =
-        todayTasks.where((it) => it.text.trim().isNotEmpty).toList();
+        todayTasks.where((it) => it.title.trim().isNotEmpty).toList();
     final tasksTotal = validTasks.length;
-    final tasksCompleted = validTasks.where((it) => it.done).length;
+    final tasksCompleted = validTasks.where((it) => it.isCompleted).length;
     final habitsTotal = activeHabits.length;
+
+    var habitWorkMinutes = 0;
+    for (final habit in activeHabits) {
+      habitWorkMinutes += TaskEstimate.sanitize(habit.estimatedMinutes) ?? 0;
+    }
+
+    var taskWorkMinutes = 0;
+    var remainingTaskWorkMinutes = 0;
+    for (final task in validTasks) {
+      final mins = TaskEstimate.sanitize(task.estimatedMinutes) ?? 0;
+      taskWorkMinutes += mins;
+      if (!task.isCompleted) {
+        remainingTaskWorkMinutes += mins;
+      }
+    }
 
     if (isPlanningTomorrow) {
       final greeting =
@@ -55,17 +83,19 @@ abstract class TodaySummaryCalculator {
         habitsTotal: habitsTotal,
         tasksCompleted: tasksCompleted,
         tasksTotal: tasksTotal,
+        habitWorkMinutes: habitWorkMinutes,
+        remainingHabitWorkMinutes: habitWorkMinutes,
+        taskWorkMinutes: taskWorkMinutes,
+        remainingTaskWorkMinutes: remainingTaskWorkMinutes,
         combinedRatio: 0.0,
         combinedPercent: 0,
         isUnbroken: false,
         isAtRisk: false,
-        atRiskCountdownLabel: null,
         greeting: greeting,
         isPlanningTomorrow: true,
       );
     }
 
-    final today = settings.logicalDay(now);
     final todayKey = settings.logicalDayKey(now);
 
     final completedIds = entries
@@ -74,6 +104,14 @@ abstract class TodaySummaryCalculator {
         .toSet();
     final habitsCompleted =
         activeHabits.where((h) => completedIds.contains(h.id)).length;
+
+    var remainingHabitWorkMinutes = 0;
+    for (final habit in activeHabits) {
+      if (!completedIds.contains(habit.id)) {
+        remainingHabitWorkMinutes +=
+            TaskEstimate.sanitize(habit.estimatedMinutes) ?? 0;
+      }
+    }
 
     final habitRatio =
         habitsTotal > 0 ? (habitsCompleted / habitsTotal).clamp(0.0, 1.0) : 0.0;
@@ -104,21 +142,6 @@ abstract class TodaySummaryCalculator {
     );
     final isAtRisk = iconState == IconState.atRisk;
 
-    String? countdownLabel;
-    if (isAtRisk) {
-      final remaining = settings.endOfLogicalDay(today).difference(now);
-      final totalMinutes = remaining.inMinutes < 1 ? 1 : remaining.inMinutes;
-      final hours = totalMinutes ~/ 60;
-      final mins = totalMinutes % 60;
-      if (hours > 0 && mins > 0) {
-        countdownLabel = '${hours}h ${mins}m left to stay unbroken';
-      } else if (hours > 0) {
-        countdownLabel = '${hours}h left to stay unbroken';
-      } else {
-        countdownLabel = '${mins}m left to stay unbroken';
-      }
-    }
-
     final String greeting;
     if (!hasAnything) {
       greeting = 'Let\'s build momentum';
@@ -139,11 +162,14 @@ abstract class TodaySummaryCalculator {
       habitsTotal: habitsTotal,
       tasksCompleted: tasksCompleted,
       tasksTotal: tasksTotal,
+      habitWorkMinutes: habitWorkMinutes,
+      remainingHabitWorkMinutes: remainingHabitWorkMinutes,
+      taskWorkMinutes: taskWorkMinutes,
+      remainingTaskWorkMinutes: remainingTaskWorkMinutes,
       combinedRatio: combinedRatio,
       combinedPercent: (combinedRatio * 100).round().clamp(0, 100),
       isUnbroken: isUnbroken,
       isAtRisk: isAtRisk,
-      atRiskCountdownLabel: countdownLabel,
       greeting: greeting,
     );
   }

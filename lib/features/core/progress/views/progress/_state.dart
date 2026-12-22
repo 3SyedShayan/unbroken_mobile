@@ -10,6 +10,9 @@ class _ScreenState extends ChangeNotifier {
   DateTime? _selectedDay;
   DateTime? get selectedDay => _selectedDay;
 
+  int? _scrubbedChartIndex;
+  int? get scrubbedChartIndex => _scrubbedChartIndex;
+
   bool _disposed = false;
 
   _ScreenState(BuildContext context) {
@@ -23,6 +26,7 @@ class _ScreenState extends ChangeNotifier {
       final docId = user?.firestoreDocumentId ?? user?.uid;
       if (docId != null) {
         GoalsCubit.c(context).startObserving(docId);
+        TasksCubit.maybeOf(context)?.startObserving(docId);
       }
     });
   }
@@ -34,22 +38,30 @@ class _ScreenState extends ChangeNotifier {
 
   void setFilter(ActivityFilter next) {
     _filter = next;
+    _scrubbedChartIndex = null;
     notifyListeners();
   }
 
-  void onDayTap(DateTime day) {
-    final normalized = DateTime(day.year, day.month, day.day);
-    _selectedDay = _selectedDay == normalized ? null : normalized;
-    notifyListeners();
-  }
-
-  void clearSelectedDay() {
-    _selectedDay = null;
+  void onScrubChartIndex(int? index, List<ProgressChartPoint> points) {
+    _scrubbedChartIndex = index;
+    if (index != null && index >= 0 && index < points.length) {
+      final point = points[index];
+      if (!point.isWeeklyBucket) {
+        _selectedDay = DateTime(
+          point.startDay.year,
+          point.startDay.month,
+          point.startDay.day,
+        );
+      }
+    } else if (index == null) {
+      _selectedDay = null;
+    }
     notifyListeners();
   }
 
   void onRangeChanged(BuildContext context, ProgressRange range) {
     _selectedDay = null;
+    _scrubbedChartIndex = null;
     notifyListeners();
     SettingsCubit.c(context).setProgressRange(range.storageKey);
     ensureWindows(context, range);

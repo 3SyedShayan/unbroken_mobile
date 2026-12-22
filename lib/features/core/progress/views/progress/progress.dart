@@ -10,8 +10,11 @@ import 'package:unbroken_mobile/features/core/habits/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/core/progress/domain/progress_aggregator.dart';
 import 'package:unbroken_mobile/features/core/progress/domain/progress_models.dart';
 import 'package:unbroken_mobile/features/core/progress/domain/progress_range.dart';
-import 'package:unbroken_mobile/features/core/progress/widgets/activity_overview_card.dart';
+import 'package:unbroken_mobile/features/core/progress/widgets/goals_progress_strip.dart';
 import 'package:unbroken_mobile/features/core/progress/widgets/habit_progress_card.dart';
+import 'package:unbroken_mobile/features/core/progress/widgets/progress_trend_card.dart';
+import 'package:unbroken_mobile/features/core/tasks/models/upcoming_task.dart';
+import 'package:unbroken_mobile/features/core/tasks/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/support/settings/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/shared/widgets/core/screen/screen.dart';
 import 'package:unbroken_mobile/shared/widgets/design/misc/app_empty_state.dart';
@@ -25,20 +28,24 @@ part 'widgets/_progress_header.dart';
 part 'widgets/_progress_shimmer.dart';
 
 class ProgressScreen extends StatelessWidget {
-  const ProgressScreen({super.key});
+  final VoidCallback? onOpenGoals;
+
+  const ProgressScreen({super.key, this.onOpenGoals});
 
   @override
   Widget build(BuildContext context) {
     App.init(context);
     return ChangeNotifierProvider<_ScreenState>(
       create: (ctx) => _ScreenState(ctx),
-      child: const _Body(),
+      child: _Body(onOpenGoals: onOpenGoals),
     );
   }
 }
 
 class _Body extends StatelessWidget {
-  const _Body();
+  final VoidCallback? onOpenGoals;
+
+  const _Body({this.onOpenGoals});
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +67,10 @@ class _Body extends StatelessWidget {
                 builder: (context, focusState) {
                   return BlocBuilder<GoalsCubit, GoalsState>(
                     builder: (context, goalsState) {
+                      final tasksCubit = TasksCubit.maybeOf(context, true);
+                      final tasks =
+                          tasksCubit?.state.tasks ?? const <UpcomingTask>[];
+
                       final isLoading =
                           habitsState.fetch.isLoading ||
                           focusState.fetch.isLoading;
@@ -73,27 +84,41 @@ class _Body extends StatelessWidget {
                         );
                       }
 
-                      final habitsWindow =
-                          HabitsCubit.c(context).observedWindowDays;
-                      final focusWindow =
-                          FocusCubit.c(context).observedWindowDays;
-                      final minWindow =
-                          habitsWindow < focusWindow ? habitsWindow : focusWindow;
+                      final habitsWindow = HabitsCubit.c(
+                        context,
+                      ).observedWindowDays;
+                      final focusWindow = FocusCubit.c(
+                        context,
+                      ).observedWindowDays;
+                      final minWindow = habitsWindow < focusWindow
+                          ? habitsWindow
+                          : focusWindow;
 
                       final snapshot = ProgressAggregator.compute(
-                        activeHabits:
-                            habitsState.activeHabits(settings.habitOrder),
+                        activeHabits: habitsState.activeHabits(
+                          settings.habitOrder,
+                        ),
                         entries: habitsState.entries,
                         focusList: focusState.focusList,
                         goals: goalsState.goals,
+                        customHorizons: goalsState.customHorizons,
+                        tasks: tasks,
                         settings: settings,
                         range: range,
                         now: now,
                         observedWindowDays: minWindow,
                       );
 
-                      final isEmpty = snapshot.habitSummaries.isEmpty &&
-                          snapshot.taskSummary.trackedDaysInRange == 0;
+                      final isEmpty =
+                          snapshot.habitSummaries.isEmpty &&
+                          snapshot.taskSummary.trackedDaysInRange == 0 &&
+                          !snapshot.goalsSummary.hasAnyData;
+
+                      final effectiveChartIndex = _resolveChartIndex(
+                        scrubbedIndex: screenState.scrubbedChartIndex,
+                        selectedDay: screenState.selectedDay,
+                        points: snapshot.chartPoints,
+                      );
 
                       return AnimatedSwitcher(
                         duration: AppProps.medium,
@@ -115,8 +140,8 @@ class _Body extends StatelessWidget {
                                       endDay: snapshot.endDay,
                                       deltaVsPreviousPercent:
                                           snapshot.deltaVsPreviousPercent,
-                                      onRangeChanged: (r) =>
-                                          screenState.onRangeChanged(context, r),
+                                      onRangeChanged: (r) => screenState
+                                          .onRangeChanged(context, r),
                                     ),
                                     Space.y.t16,
                                     _MomentumSummaryRow(
@@ -127,16 +152,25 @@ class _Body extends StatelessWidget {
                                       bestHabitStreak: snapshot.bestHabitStreak,
                                     ),
                                     Space.y.t16,
-                                    ActivityOverviewCard(
+                                    ProgressTrendCard(
                                       snapshot: snapshot,
                                       filter: screenState.filter,
-                                      weekStartsMonday: settings.weekStartMonday,
-                                      selectedDay: screenState.selectedDay,
+                                      selectedIndex: effectiveChartIndex,
                                       onFilterChanged: screenState.setFilter,
-                                      onDayTap: screenState.onDayTap,
-                                      onClearSelectedDay:
-                                          screenState.clearSelectedDay,
+                                      onSelectIndex: (idx) =>
+                                          screenState.onScrubChartIndex(
+                                            idx,
+                                            snapshot.chartPoints,
+                                          ),
                                     ),
+                                    if (snapshot.goalsSummary.hasAnyData) ...[
+                                      Space.y.t16,
+                                      GoalsProgressStrip(
+                                        summary: snapshot.goalsSummary,
+                                        range: range,
+                                        onOpenGoals: onOpenGoals,
+                                      ),
+                                    ],
                                     if (snapshot.habitSummaries.isNotEmpty) ...[
                                       Space.y.t20,
                                       Text(
@@ -172,5 +206,26 @@ class _Body extends StatelessWidget {
         },
       ),
     );
+  }
+
+  int? _resolveChartIndex({
+    required int? scrubbedIndex,
+    required DateTime? selectedDay,
+    required List<ProgressChartPoint> points,
+  }) {
+    if (scrubbedIndex != null &&
+        scrubbedIndex >= 0 &&
+        scrubbedIndex < points.length) {
+      return scrubbedIndex;
+    }
+    if (selectedDay != null) {
+      for (var i = 0; i < points.length; i++) {
+        final pt = points[i];
+        if (!pt.isWeeklyBucket && pt.startDay == selectedDay) {
+          return i;
+        }
+      }
+    }
+    return null;
   }
 }

@@ -1,4 +1,12 @@
 enum ProgressRange {
+  oneWeek(
+    storageKey: '1w',
+    shortLabel: '1W',
+    subtitle: 'Last 7 days',
+    days: 7,
+    weeks: 1,
+    requiredFetchDays: 21,
+  ),
   oneMonth(
     storageKey: '1m',
     shortLabel: '1M',
@@ -40,6 +48,7 @@ enum ProgressRange {
     required this.requiredFetchDays,
   });
 
+  bool get isWeekStripLayout => this == ProgressRange.oneWeek;
   bool get isCalendarMonthLayout => this == ProgressRange.oneMonth;
 
   static ProgressRange fromKey(String? key) {

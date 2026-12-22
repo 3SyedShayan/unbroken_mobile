@@ -1,3 +1,4 @@
+import 'package:unbroken_mobile/features/core/goals/domain/goal_progress_calculator.dart';
 import 'package:unbroken_mobile/features/core/habits/models/habit.dart';
 import 'package:unbroken_mobile/features/core/progress/domain/progress_range.dart';
 
@@ -22,6 +23,7 @@ class ActivityDaySummary {
   final int tasksLevel;
   final bool isUnbroken;
   final int momentumPercent;
+  final int goalsCompleted;
 
   const ActivityDaySummary({
     required this.day,
@@ -35,9 +37,11 @@ class ActivityDaySummary {
     required this.tasksLevel,
     required this.isUnbroken,
     required this.momentumPercent,
+    this.goalsCompleted = 0,
   });
 
   bool get hasEligible => habitsTotal > 0 || tasksTotal > 0;
+  bool get hasAnyActivityOrGoal => hasEligible || goalsCompleted > 0;
 
   int levelFor(ActivityFilter filter) {
     switch (filter) {
@@ -49,6 +53,90 @@ class ActivityDaySummary {
         return tasksLevel;
     }
   }
+}
+
+/// A single plotted point on the Progress line graph (daily for 1W/1M, 7-day average for 3M/6M).
+class ProgressChartPoint {
+  final DateTime startDay;
+  final DateTime endDay;
+  final String label;
+  final String detailLabel;
+  final int allPercent;
+  final int habitsPercent;
+  final int tasksPercent;
+  final bool hasEligible;
+  final int habitsDone;
+  final int habitsTotal;
+  final int tasksDone;
+  final int tasksTotal;
+  final int unbrokenDays;
+  final int goalsCompleted;
+  final bool isWeeklyBucket;
+
+  const ProgressChartPoint({
+    required this.startDay,
+    required this.endDay,
+    required this.label,
+    required this.detailLabel,
+    required this.allPercent,
+    required this.habitsPercent,
+    required this.tasksPercent,
+    required this.hasEligible,
+    required this.habitsDone,
+    required this.habitsTotal,
+    required this.tasksDone,
+    required this.tasksTotal,
+    required this.unbrokenDays,
+    required this.goalsCompleted,
+    required this.isWeeklyBucket,
+  });
+
+  int percentFor(ActivityFilter filter) {
+    switch (filter) {
+      case ActivityFilter.all:
+        return allPercent;
+      case ActivityFilter.habits:
+        return habitsPercent;
+      case ActivityFilter.tasks:
+        return tasksPercent;
+    }
+  }
+}
+
+/// Aggregated Weekly, Monthly, and Custom horizon Goals progress within a Progress window.
+class GoalsRangeSummary {
+  final HorizonGoalProgress? weekly;
+  final HorizonGoalProgress? monthly;
+  final List<HorizonGoalProgress> customHorizons;
+  final int totalActiveGoals;
+  final int completedInRange;
+  final double overallRatio;
+  final Map<String, int> completedGoalsByDayKey;
+
+  const GoalsRangeSummary({
+    required this.weekly,
+    required this.monthly,
+    required this.customHorizons,
+    required this.totalActiveGoals,
+    required this.completedInRange,
+    required this.overallRatio,
+    required this.completedGoalsByDayKey,
+  });
+
+  const GoalsRangeSummary.empty()
+      : weekly = null,
+        monthly = null,
+        customHorizons = const [],
+        totalActiveGoals = 0,
+        completedInRange = 0,
+        overallRatio = 0.0,
+        completedGoalsByDayKey = const {};
+
+  bool get hasAnyData =>
+      weekly != null ||
+      monthly != null ||
+      customHorizons.isNotEmpty ||
+      completedInRange > 0;
 }
 
 class HabitRangeSummary {
@@ -115,6 +203,8 @@ class ProgressSnapshot {
   final DayOfWeekInsight? strongestWeekday;
   final HabitRangeSummary? topHabit;
   final int goalsCompletedInRange;
+  final List<ProgressChartPoint> chartPoints;
+  final GoalsRangeSummary goalsSummary;
 
   const ProgressSnapshot({
     required this.range,
@@ -132,5 +222,7 @@ class ProgressSnapshot {
     required this.strongestWeekday,
     required this.topHabit,
     required this.goalsCompletedInRange,
+    this.chartPoints = const [],
+    this.goalsSummary = const GoalsRangeSummary.empty(),
   });
 }

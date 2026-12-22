@@ -21,7 +21,7 @@ class _HabitsSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     App.init(context);
     final title = isPlanningTomorrow
-        ? 'TOMORROW\'S HABITS'
+        ? "TOMORROW'S HABITS"
         : (total > 0 ? 'HABITS · $completed/$total' : 'HABITS');
 
     return Row(
@@ -35,42 +35,51 @@ class _HabitsSectionHeader extends StatelessWidget {
           ),
         ),
         if (canReorder) ...[
-          GestureDetector(
-            onTap: onReorder,
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              padding: Space.sym(8, 4),
-              decoration: BoxDecoration(
-                color: AppTheme.c.specBackground,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppTheme.c.border, width: 1),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
+          Tooltip(
+            message: 'Reorder habits',
+            child: GestureDetector(
+              onTap: onReorder,
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: AppTheme.c.specBackground,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppTheme.c.border, width: 1),
+                ),
+                child: Center(
+                  child: Icon(
                     Icons.swap_vert_rounded,
-                    size: 14,
+                    size: 16,
                     color: AppTheme.c.subText,
                   ),
-                  Space.xf(3),
-                  Text('Order', style: AppText.l1b.cl(AppTheme.c.subText)),
-                ],
+                ),
               ),
             ),
           ),
           Space.x.t08,
         ],
-        GestureDetector(
-          onTap: onAddHabit,
-          behavior: HitTestBehavior.opaque,
-          child: Container(
-            padding: Space.sym(8, 4),
-            decoration: BoxDecoration(
-              color: AppTheme.c.accent.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
+        Tooltip(
+          message: 'Add habit',
+          child: GestureDetector(
+            onTap: onAddHabit,
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              padding: Space.sym(9, 5),
+              decoration: BoxDecoration(
+                color: AppTheme.c.accent.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.add_rounded, size: 14, color: AppTheme.c.accent),
+                  Space.xf(2),
+                  Text('Habit', style: AppText.l1b.cl(AppTheme.c.accent)),
+                ],
+              ),
             ),
-            child: Text('+ Habit', style: AppText.l1b.cl(AppTheme.c.accent)),
           ),
         ),
       ],

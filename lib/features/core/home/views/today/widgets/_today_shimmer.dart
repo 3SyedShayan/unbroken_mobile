@@ -11,27 +11,38 @@ class _TodayShimmer extends StatelessWidget {
         padding: Space.h.t20,
         children: [
           Space.y.t16,
-          AppShimmer.rectangular(
-            width: 120,
-            height: 14,
-            borderRadius: BorderRadius.circular(4),
-          ),
-          Space.y.t08,
-          AppShimmer.rectangular(
-            width: 210,
-            height: 30,
-            borderRadius: BorderRadius.circular(8),
+          Row(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppShimmer.rectangular(
+                    width: 84,
+                    height: 14,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  Space.y.t04,
+                  AppShimmer.rectangular(
+                    width: 190,
+                    height: 28,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              AppShimmer.circular(radius: 18),
+            ],
           ),
           Space.y.t16,
           AppShimmer.rectangular(
             width: double.infinity,
-            height: 98,
+            height: 74,
             borderRadius: BorderRadius.circular(16),
           ),
           Space.y.t16,
           AppShimmer.rectangular(
             width: double.infinity,
-            height: 170,
+            height: 180,
             borderRadius: BorderRadius.circular(16),
           ),
           Space.y.t20,

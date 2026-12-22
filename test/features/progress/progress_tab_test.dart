@@ -7,6 +7,7 @@ import 'package:unbroken_mobile/features/core/focus/repositories/focus_repo.dart
 import 'package:unbroken_mobile/features/core/focus/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/core/goals/repositories/goals_repo.dart';
 import 'package:unbroken_mobile/features/core/goals/viewmodel/cubit.dart';
+import 'package:unbroken_mobile/features/core/goals/views/goals/goals.dart';
 import 'package:unbroken_mobile/features/core/habits/models/habit.dart';
 import 'package:unbroken_mobile/features/core/habits/repositories/habits_repo.dart';
 import 'package:unbroken_mobile/features/core/habits/viewmodel/cubit.dart';
@@ -15,11 +16,16 @@ import 'package:unbroken_mobile/features/core/home/views/home/home.dart';
 import 'package:unbroken_mobile/features/core/progress/domain/progress_models.dart';
 import 'package:unbroken_mobile/features/core/progress/domain/progress_range.dart';
 import 'package:unbroken_mobile/features/core/progress/widgets/activity_overview_card.dart';
+import 'package:unbroken_mobile/features/core/progress/widgets/goals_progress_strip.dart';
 import 'package:unbroken_mobile/features/core/progress/widgets/habit_progress_card.dart';
+import 'package:unbroken_mobile/features/core/progress/widgets/progress_trend_card.dart';
+import 'package:unbroken_mobile/features/core/tasks/repositories/tasks_repo.dart';
+import 'package:unbroken_mobile/features/core/tasks/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
 import 'package:unbroken_mobile/features/support/settings/repositories/settings_repo.dart';
 import 'package:unbroken_mobile/features/support/settings/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/router/router.dart';
+import 'package:unbroken_mobile/services/notifications/local_notification_service.dart';
 
 class _FakeAuthRepo extends AuthRepo {
   _FakeAuthRepo() : super.test();
@@ -148,25 +154,41 @@ class _FakeFocusRepo extends FocusRepo {
   }
 }
 
+class _FakeTasksRepo extends TasksRepo {
+  _FakeTasksRepo() : super.test();
+
+  @override
+  Stream<List<Map<String, dynamic>>> observeTasks(String uid) =>
+      Stream.value(const []);
+}
+
+class _FakeNotifications extends LocalNotificationService {
+  _FakeNotifications() : super.test();
+}
+
 class _FakeGoalsRepo extends GoalsRepo {
   _FakeGoalsRepo() : super.test();
 
   @override
-  Stream<List<Map<String, dynamic>>> observeFolders(String uid) =>
-      const Stream.empty();
+  Stream<List<Map<String, dynamic>>> observeHorizons(String uid) =>
+      Stream.value(const []);
 
   @override
-  Stream<List<Map<String, dynamic>>> observeGoals(
-    String uid, {
-    String? folderId,
-  }) =>
+  Stream<List<Map<String, dynamic>>> observeGoals(String uid) =>
       Stream.value([
         {
           'id': 'g1',
-          'folderId': 'f1',
+          'horizon': 'weekly',
           'title': 'Ship Redesign',
           'isCompleted': true,
           'completedAt': DateTime.now().toIso8601String(),
+          'sortOrder': 0,
+        },
+        {
+          'id': 'g2',
+          'horizon': 'monthly',
+          'title': 'Finish Book',
+          'isCompleted': false,
           'sortOrder': 0,
         },
       ]);
@@ -180,16 +202,20 @@ void main() {
     final settingsRepo = _FakeSettingsRepo();
     final habitsRepo = _FakeHabitsRepo();
     final focusRepo = _FakeFocusRepo();
+    final tasksRepo = _FakeTasksRepo();
     final goalsRepo = _FakeGoalsRepo();
+    final notifications = _FakeNotifications();
 
     final authCubit = AuthCubit(repo: authRepo);
     final settingsCubit = SettingsCubit(repo: settingsRepo);
     final habitsCubit = HabitsCubit(repo: habitsRepo);
     final focusCubit = FocusCubit(repo: focusRepo);
+    final tasksCubit = TasksCubit(repo: tasksRepo, notifications: notifications);
     final goalsCubit = GoalsCubit(repo: goalsRepo);
 
     habitsCubit.startObserving('u1');
     focusCubit.startObserving('u1');
+    tasksCubit.startObserving('u1');
     goalsCubit.startObserving('u1');
     await settingsCubit.startObserving('u1');
 
@@ -200,6 +226,7 @@ void main() {
           BlocProvider<SettingsCubit>.value(value: settingsCubit),
           BlocProvider<HabitsCubit>.value(value: habitsCubit),
           BlocProvider<FocusCubit>.value(value: focusCubit),
+          BlocProvider<TasksCubit>.value(value: tasksCubit),
           BlocProvider<GoalsCubit>.value(value: goalsCubit),
         ],
         child: MaterialApp(
@@ -214,12 +241,18 @@ void main() {
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
 
+    expect(find.text('1W'), findsOneWidget);
     expect(find.text('1M'), findsOneWidget);
     expect(find.text('3M'), findsOneWidget);
     expect(find.text('6M'), findsOneWidget);
     expect(find.text('Consistency'), findsOneWidget);
     expect(find.text('Unbroken days'), findsOneWidget);
     expect(find.text('Best run'), findsOneWidget);
+    expect(find.byType(ProgressTrendCard), findsOneWidget);
+    expect(find.byType(GoalsProgressStrip), findsOneWidget);
+    expect(find.text('Week 100%'), findsOneWidget);
+    expect(find.text('Month 0%'), findsOneWidget);
+    expect(find.text('1 done'), findsOneWidget);
 
     // Insights cards must not be present
     expect(find.text('DAILY TASKS'), findsNothing);
@@ -235,30 +268,37 @@ void main() {
       findsNothing,
     );
 
-    // Switch hero filter to Tasks and tap today's cell number — still no task titles!
-    await tester.tap(find.text('Tasks'));
-    await tester.pumpAndSettle();
-    final today = DaySettings().logicalDay(DateTime.now());
-    await tester.tap(find.text('${today.day}').first);
+    // Switch filter pill to Tasks inside ProgressTrendCard — still no task titles!
+    final verticalScrollable = find.byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ProgressTrendCard),
+        matching: find.text('Tasks'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(
       find.textContaining('SECRET_TASK_TITLE_XYZ', findRichText: true),
       findsNothing,
     );
     expect(
-      find.textContaining('50% momentum', findRichText: true),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining('1/2 habits', findRichText: true),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining('1/2 tasks', findRichText: true),
-      findsOneWidget,
+      find.textContaining('ANOTHER_SECRET_TASK_123', findRichText: true),
+      findsNothing,
     );
 
-    // Switch to 6M timeframe — expands cubit windows and persists setting locally
+    // Switch back to All and test 1W + 6M timeframes
+    await tester.scrollUntilVisible(
+      find.text('1W'),
+      -300,
+      scrollable: verticalScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1W'));
+    await tester.pumpAndSettle();
+    expect(settingsCubit.state.settings.progressRange, '1w');
+
     await tester.tap(find.text('6M'));
     await tester.pumpAndSettle();
     expect(settingsCubit.state.settings.progressRange, '6m');
@@ -266,9 +306,6 @@ void main() {
     expect(focusCubit.observedWindowDays, greaterThanOrEqualTo(195));
 
     // Scroll down to habit cards and verify habitOrder places Read Book above Morning Run
-    final verticalScrollable = find.byWidgetPredicate(
-      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-    );
     await tester.scrollUntilVisible(
       find.text('Morning Run'),
       200,
@@ -290,10 +327,25 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(HabitDetailScreen), findsOneWidget);
 
+    // Pop back to Progress and tap GoalsProgressStrip -> jumps to Goals tab
+    Navigator.of(tester.element(find.byType(HabitDetailScreen))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.scrollUntilVisible(
+      find.byType(GoalsProgressStrip),
+      -300,
+      scrollable: verticalScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(GoalsProgressStrip));
+    await tester.pumpAndSettle();
+    expect(find.byType(GoalsScreen), findsOneWidget);
+
     await authCubit.close();
     await settingsCubit.close();
     await habitsCubit.close();
     await focusCubit.close();
+    await tasksCubit.close();
     await goalsCubit.close();
   });
 
@@ -451,6 +503,29 @@ void main() {
       expect(find.text('2/2 habits'), findsOneWidget);
     });
 
+    testWidgets('shows goal completion count in day peek summary',
+        (tester) async {
+      await pumpOverview(
+        tester,
+        ActivityDaySummary(
+          day: day,
+          dayKey: dayKey,
+          habitsDone: 1,
+          habitsTotal: 1,
+          tasksDone: 1,
+          tasksTotal: 1,
+          allLevel: 4,
+          habitsLevel: 4,
+          tasksLevel: 4,
+          isUnbroken: true,
+          momentumPercent: 100,
+          goalsCompleted: 1,
+        ),
+      );
+
+      expect(find.text('1/1 habits · 1/1 tasks · 1 goal 🎯'), findsOneWidget);
+    });
+
     testWidgets('shows 0% momentum when eligible items had zero completions',
         (tester) async {
       await pumpOverview(
@@ -498,6 +573,30 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('% momentum'), findsNothing);
+    });
+  });
+
+  group('GoalsProgressStrip visibility', () {
+    testWidgets('hides GoalsProgressStrip completely when goalsSummary has no data',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (_) {
+                const emptySummary = GoalsRangeSummary.empty();
+                return emptySummary.hasAnyData
+                    ? const GoalsProgressStrip(
+                        summary: emptySummary,
+                        range: ProgressRange.oneMonth,
+                      )
+                    : const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+      expect(find.byType(GoalsProgressStrip), findsNothing);
     });
   });
 }

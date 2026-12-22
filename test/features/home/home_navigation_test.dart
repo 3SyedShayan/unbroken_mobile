@@ -10,8 +10,12 @@ import 'package:unbroken_mobile/features/core/goals/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/core/habits/repositories/habits_repo.dart';
 import 'package:unbroken_mobile/features/core/habits/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/core/home/views/home/home.dart';
+import 'package:unbroken_mobile/features/core/tasks/repositories/tasks_repo.dart';
+import 'package:unbroken_mobile/features/core/tasks/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/support/settings/repositories/settings_repo.dart';
 import 'package:unbroken_mobile/features/support/settings/viewmodel/cubit.dart';
+import 'package:unbroken_mobile/router/router.dart';
+import 'package:unbroken_mobile/services/notifications/local_notification_service.dart';
 
 class _FakeAuthRepo extends AuthRepo {
   _FakeAuthRepo() : super.test();
@@ -51,33 +55,50 @@ class _FakeFocusRepo extends FocusRepo {
       const Stream.empty();
 }
 
-class _FakeGoalsRepo extends GoalsRepo {
-  _FakeGoalsRepo() : super.test();
-  int observeFoldersCalls = 0;
-  int observeGoalsCalls = 0;
+class _FakeTasksRepo extends TasksRepo {
+  _FakeTasksRepo() : super.test();
+  int observeTasksCalls = 0;
 
   @override
-  Stream<List<Map<String, dynamic>>> observeFolders(String uid) {
-    observeFoldersCalls++;
-    return const Stream.empty();
-  }
-
-  @override
-  Stream<List<Map<String, dynamic>>> observeGoals(String uid,
-      {String? folderId}) {
-    observeGoalsCalls++;
-    return const Stream.empty();
+  Stream<List<Map<String, dynamic>>> observeTasks(String uid) {
+    observeTasksCalls++;
+    return Stream.value(const []);
   }
 }
 
+class _FakeGoalsRepo extends GoalsRepo {
+  _FakeGoalsRepo() : super.test();
+  int observeHorizonsCalls = 0;
+  int observeGoalsCalls = 0;
+
+  @override
+  Stream<List<Map<String, dynamic>>> observeHorizons(String uid) {
+    observeHorizonsCalls++;
+    return Stream.value(const []);
+  }
+
+  @override
+  Stream<List<Map<String, dynamic>>> observeGoals(String uid) {
+    observeGoalsCalls++;
+    return Stream.value(const []);
+  }
+}
+
+class _FakeNotifications extends LocalNotificationService {
+  _FakeNotifications() : super.test();
+}
+
 void main() {
-  testWidgets('Tapping Goals tab switches IndexedStack to GoalsTab and lazily observes GoalsRepo',
+  testWidgets(
+      'Tapping Tasks, Goals, and Progress tabs switches IndexedStack and lazily observes repos',
       (tester) async {
     final authRepo = _FakeAuthRepo();
     final settingsRepo = _FakeSettingsRepo();
     final habitsRepo = _FakeHabitsRepo();
     final focusRepo = _FakeFocusRepo();
+    final tasksRepo = _FakeTasksRepo();
     final goalsRepo = _FakeGoalsRepo();
+    final notifications = _FakeNotifications();
 
     await tester.pumpWidget(
       MultiBlocProvider(
@@ -88,9 +109,13 @@ void main() {
           BlocProvider<HabitsCubit>(
               create: (_) => HabitsCubit(repo: habitsRepo)),
           BlocProvider<FocusCubit>(create: (_) => FocusCubit(repo: focusRepo)),
+          BlocProvider<TasksCubit>(
+              create: (_) =>
+                  TasksCubit(repo: tasksRepo, notifications: notifications)),
           BlocProvider<GoalsCubit>(create: (_) => GoalsCubit(repo: goalsRepo)),
         ],
         child: const MaterialApp(
+          onGenerateRoute: onGenerateRoutes,
           home: HomeScreen(),
         ),
       ),
@@ -98,10 +123,38 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    // Verify initially on Today (Dashboard) and Goals listeners have not opened lazily
-    expect(find.text('No Goal Folders Yet'), findsNothing);
-    expect(goalsRepo.observeFoldersCalls, 0);
+    // Verify initially on Today (Dashboard) and lazy tabs have not mounted
+    expect(find.text('Capture tasks for later'), findsNothing);
+    expect(find.text('This Week'), findsNothing);
+    expect(tasksRepo.observeTasksCalls, 0);
+    expect(goalsRepo.observeHorizonsCalls, 0);
     expect(goalsRepo.observeGoalsCalls, 0);
+
+    // Verify Settings is not in the bottom nav bar, and is accessible from Today header
+    expect(find.text('Settings'), findsNothing);
+    final settingsButtonFinder = find.byTooltip('Settings');
+    expect(settingsButtonFinder, findsOneWidget);
+
+    await tester.tap(settingsButtonFinder);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('APPEARANCE'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('APPEARANCE'), findsNothing);
+
+    // Tap on Tasks tab
+    final tasksTabFinder = find.text('Tasks');
+    expect(tasksTabFinder, findsOneWidget);
+
+    await tester.tap(tasksTabFinder);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Capture tasks for later'), findsOneWidget);
+    expect(tasksRepo.observeTasksCalls, 1);
 
     // Tap on Goals tab
     final goalsTabFinder = find.text('Goals');
@@ -111,8 +164,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify Goals tab is now visible and Goals listeners started
-    expect(find.text('No Goal Folders Yet'), findsOneWidget);
-    expect(goalsRepo.observeFoldersCalls, 1);
+    expect(find.text('This Week'), findsOneWidget);
+    expect(find.text('This Month'), findsOneWidget);
+    expect(goalsRepo.observeHorizonsCalls, 1);
     expect(goalsRepo.observeGoalsCalls, 1);
 
     // Tap on Progress tab

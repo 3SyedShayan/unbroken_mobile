@@ -73,13 +73,16 @@ class ActivityOverviewCard extends StatelessWidget {
               baseColor: baseColor,
               today: snapshot.endDay,
               weekStartsMonday: weekStartsMonday,
-              layout: snapshot.range.isCalendarMonthLayout
-                  ? HeatmapLayout.calendarMonth
-                  : HeatmapLayout.weekColumns,
+              layout: snapshot.range.isWeekStripLayout
+                  ? HeatmapLayout.weekStrip
+                  : (snapshot.range.isCalendarMonthLayout
+                      ? HeatmapLayout.calendarMonth
+                      : HeatmapLayout.weekColumns),
               weeks: snapshot.range.weeks,
               days: snapshot.range.days,
               fitWidth: snapshot.range != ProgressRange.sixMonths,
-              showDayNumbers: snapshot.range.isCalendarMonthLayout,
+              showDayNumbers: snapshot.range.isWeekStripLayout ||
+                  snapshot.range.isCalendarMonthLayout,
               maxCellSize: 34,
               showLegend: true,
               footerLeadingText: footerLeading,
@@ -186,18 +189,19 @@ class _DayPeekBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     App.init(context);
     final dateLabel = DateFormat('EEE, MMM d').format(day);
-    final hasActivity = summary != null && summary!.hasEligible;
+    final hasMomentumEligible = summary != null && summary!.hasEligible;
+    final hasAnyActivity = summary != null && summary!.hasAnyActivityOrGoal;
     final countsText = _formatAggregateSummary(summary);
 
     return Container(
       margin: Space.t.t12,
-      padding: hasActivity ? Space.sym(12, 10) : Space.sym(12, 8),
+      padding: hasAnyActivity ? Space.sym(12, 10) : Space.sym(12, 8),
       decoration: BoxDecoration(
         color: AppTheme.c.background,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppTheme.c.border, width: 1),
       ),
-      child: hasActivity
+      child: hasAnyActivity
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -213,10 +217,11 @@ class _DayPeekBanner extends StatelessWidget {
                             dateLabel,
                             style: AppText.b2b.cl(AppTheme.c.text),
                           ),
-                          _MomentumBadge(
-                            percent: summary!.momentumPercent,
-                            isUnbroken: summary!.isUnbroken,
-                          ),
+                          if (hasMomentumEligible)
+                            _MomentumBadge(
+                              percent: summary!.momentumPercent,
+                              isUnbroken: summary!.isUnbroken,
+                            ),
                         ],
                       ),
                     ),
@@ -253,7 +258,7 @@ class _DayPeekBanner extends StatelessWidget {
   }
 
   String _formatAggregateSummary(ActivityDaySummary? s) {
-    if (s == null || !s.hasEligible) {
+    if (s == null || !s.hasAnyActivityOrGoal) {
       return 'No activity logged';
     }
     final parts = <String>[];
@@ -262,6 +267,13 @@ class _DayPeekBanner extends StatelessWidget {
     }
     if (s.tasksTotal > 0) {
       parts.add('${s.tasksDone}/${s.tasksTotal} tasks');
+    }
+    if (s.goalsCompleted > 0) {
+      parts.add(
+        s.goalsCompleted == 1
+            ? '1 goal 🎯'
+            : '${s.goalsCompleted} goals 🎯',
+      );
     }
     return parts.isEmpty ? 'No activity logged' : parts.join(' · ');
   }

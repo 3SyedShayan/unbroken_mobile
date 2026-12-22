@@ -1,11 +1,16 @@
+import 'package:intl/intl.dart';
 import 'package:unbroken_mobile/features/core/focus/domain/focus_streak_calculator.dart';
 import 'package:unbroken_mobile/features/core/focus/models/daily_focus.dart';
+import 'package:unbroken_mobile/features/core/goals/domain/goal_horizon.dart';
+import 'package:unbroken_mobile/features/core/goals/domain/goal_progress_calculator.dart';
+import 'package:unbroken_mobile/features/core/goals/models/custom_goal_horizon.dart';
 import 'package:unbroken_mobile/features/core/goals/models/goal.dart';
 import 'package:unbroken_mobile/features/core/habits/domain/streak_calculator.dart';
 import 'package:unbroken_mobile/features/core/habits/models/entry.dart';
 import 'package:unbroken_mobile/features/core/habits/models/habit.dart';
 import 'package:unbroken_mobile/features/core/progress/domain/progress_models.dart';
 import 'package:unbroken_mobile/features/core/progress/domain/progress_range.dart';
+import 'package:unbroken_mobile/features/core/tasks/models/upcoming_task.dart';
 import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
 
 abstract class ProgressAggregator {
@@ -33,6 +38,8 @@ abstract class ProgressAggregator {
     required List<Entry> entries,
     required List<DailyFocus> focusList,
     required List<Goal> goals,
+    List<CustomGoalHorizon> customHorizons = const [],
+    List<UpcomingTask> tasks = const [],
     required DaySettings settings,
     required ProgressRange range,
     required DateTime now,
@@ -63,6 +70,20 @@ abstract class ProgressAggregator {
       for (final f in focusList) f.logicalDayKey: f,
     };
 
+    // Index goal completions by logicalDayKey across all goals (including archived folders).
+    final completedGoalsByDayKey = <String, int>{};
+    var goalsCompletedInRange = 0;
+    for (final goal in goals) {
+      if (!goal.isCompleted || goal.completedAt == null) continue;
+      final completedLogicalDay = settings.logicalDay(goal.completedAt!);
+      if (!completedLogicalDay.isBefore(startDay) &&
+          !completedLogicalDay.isAfter(endDay)) {
+        goalsCompletedInRange += 1;
+        final key = DaySettings.dayKey(completedLogicalDay);
+        completedGoalsByDayKey[key] = (completedGoalsByDayKey[key] ?? 0) + 1;
+      }
+    }
+
     // Precompute logical creation day for each active habit.
     final habitCreatedDay = <String, DateTime>{
       for (final h in activeHabits) h.id: settings.logicalDay(h.createdAt),
@@ -75,6 +96,7 @@ abstract class ProgressAggregator {
       habitCreatedDay: habitCreatedDay,
       habitsDoneByDay: habitsDoneByDay,
       focusByDay: focusByDay,
+      completedGoalsByDayKey: completedGoalsByDayKey,
     );
 
     int? deltaVsPrevious;
@@ -94,8 +116,11 @@ abstract class ProgressAggregator {
         habitCreatedDay: habitCreatedDay,
         habitsDoneByDay: habitsDoneByDay,
         focusByDay: focusByDay,
+        completedGoalsByDayKey: const {},
       );
-      if (prevPeriod.activeDaysCount >= 3 && prevPeriod.eligibleDaysCount > 0) {
+      final minPrevActiveDays = range == ProgressRange.oneWeek ? 2 : 3;
+      if (prevPeriod.activeDaysCount >= minPrevActiveDays &&
+          prevPeriod.eligibleDaysCount > 0) {
         deltaVsPrevious =
             currentPeriod.consistencyPercent - prevPeriod.consistencyPercent;
       }
@@ -180,15 +205,22 @@ abstract class ProgressAggregator {
       }
     }
 
-    var goalsCompletedInRange = 0;
-    for (final goal in goals) {
-      if (!goal.isCompleted || goal.completedAt == null) continue;
-      final completedLogicalDay = settings.logicalDay(goal.completedAt!);
-      if (!completedLogicalDay.isBefore(startDay) &&
-          !completedLogicalDay.isAfter(endDay)) {
-        goalsCompletedInRange += 1;
-      }
-    }
+    final chartPoints = _buildChartPoints(
+      range: range,
+      startDay: startDay,
+      endDay: endDay,
+      dayEvalByKey: currentPeriod.dayEvalByKey,
+    );
+
+    final goalsSummary = _computeGoalsSummary(
+      customHorizons: customHorizons,
+      goals: goals,
+      tasks: tasks,
+      today: endDay,
+      weekStartsMonday: settings.weekStartMonday,
+      completedInRange: goalsCompletedInRange,
+      completedGoalsByDayKey: completedGoalsByDayKey,
+    );
 
     return ProgressSnapshot(
       range: range,
@@ -206,7 +238,218 @@ abstract class ProgressAggregator {
       strongestWeekday: strongestWeekday,
       topHabit: topHabit,
       goalsCompletedInRange: goalsCompletedInRange,
+      chartPoints: chartPoints,
+      goalsSummary: goalsSummary,
     );
+  }
+
+  static GoalsRangeSummary _computeGoalsSummary({
+    required List<CustomGoalHorizon> customHorizons,
+    required List<Goal> goals,
+    required List<UpcomingTask> tasks,
+    required DateTime today,
+    required bool weekStartsMonday,
+    required int completedInRange,
+    required Map<String, int> completedGoalsByDayKey,
+  }) {
+    final weeklyRaw = GoalProgressCalculator.computeHorizonProgress(
+      ref: const GoalHorizonRef.weekly(),
+      goals: goals,
+      tasks: tasks,
+      today: today,
+      weekStartsMonday: weekStartsMonday,
+    );
+    final weekly = weeklyRaw.totalGoals > 0 ? weeklyRaw : null;
+
+    final monthlyRaw = GoalProgressCalculator.computeHorizonProgress(
+      ref: const GoalHorizonRef.monthly(),
+      goals: goals,
+      tasks: tasks,
+      today: today,
+      weekStartsMonday: weekStartsMonday,
+    );
+    final monthly = monthlyRaw.totalGoals > 0 ? monthlyRaw : null;
+
+    final sortedCustom = List<CustomGoalHorizon>.from(customHorizons)
+      ..sort((a, b) {
+        final endCmp = a.endDateKey.compareTo(b.endDateKey);
+        if (endCmp != 0) return endCmp;
+        return a.sortOrder.compareTo(b.sortOrder);
+      });
+    final customProgress = <HorizonGoalProgress>[];
+    for (final h in sortedCustom) {
+      final cp = GoalProgressCalculator.computeHorizonProgress(
+        ref: GoalHorizonRef.custom(h.id),
+        customHorizon: h,
+        goals: goals,
+        tasks: tasks,
+        today: today,
+        weekStartsMonday: weekStartsMonday,
+      );
+      if (cp.totalGoals > 0) {
+        customProgress.add(cp);
+      }
+    }
+
+    final allActiveHorizons = <HorizonGoalProgress>[
+      ?weekly,
+      ?monthly,
+      ...customProgress,
+    ];
+    var totalGoals = 0;
+    var ratioSum = 0.0;
+    for (final hp in allActiveHorizons) {
+      totalGoals += hp.totalGoals;
+      ratioSum += hp.ratio * hp.totalGoals;
+    }
+    final overallRatio =
+        totalGoals > 0 ? (ratioSum / totalGoals).clamp(0.0, 1.0) : 0.0;
+    final totalActiveGoals = goals.where((g) => !g.isCompleted).length;
+
+    return GoalsRangeSummary(
+      weekly: weekly,
+      monthly: monthly,
+      customHorizons: List.unmodifiable(customProgress),
+      totalActiveGoals: totalActiveGoals,
+      completedInRange: completedInRange,
+      overallRatio: overallRatio,
+      completedGoalsByDayKey: Map.unmodifiable(completedGoalsByDayKey),
+    );
+  }
+
+  static List<ProgressChartPoint> _buildChartPoints({
+    required ProgressRange range,
+    required DateTime startDay,
+    required DateTime endDay,
+    required Map<String, _DayEval> dayEvalByKey,
+  }) {
+    final shortWeekFmt = DateFormat('EEE');
+    final shortDateFmt = DateFormat('MMM d');
+    final detailDateFmt = DateFormat('EEE, MMM d');
+
+    if (range == ProgressRange.oneWeek || range == ProgressRange.oneMonth) {
+      final points = <ProgressChartPoint>[];
+      var cursor = startDay;
+      while (!cursor.isAfter(endDay)) {
+        final key = DaySettings.dayKey(cursor);
+        final eval = dayEvalByKey[key];
+        final label = range == ProgressRange.oneWeek
+            ? shortWeekFmt.format(cursor)
+            : shortDateFmt.format(cursor);
+        points.add(
+          ProgressChartPoint(
+            startDay: cursor,
+            endDay: cursor,
+            label: label,
+            detailLabel: detailDateFmt.format(cursor),
+            allPercent: eval?.allPercent ?? 0,
+            habitsPercent: eval?.habitsPercent ?? 0,
+            tasksPercent: eval?.tasksPercent ?? 0,
+            hasEligible: eval?.hasEligible ?? false,
+            habitsDone: eval?.summary.habitsDone ?? 0,
+            habitsTotal: eval?.summary.habitsTotal ?? 0,
+            tasksDone: eval?.summary.tasksDone ?? 0,
+            tasksTotal: eval?.summary.tasksTotal ?? 0,
+            unbrokenDays: (eval?.summary.isUnbroken ?? false) ? 1 : 0,
+            goalsCompleted: eval?.summary.goalsCompleted ?? 0,
+            isWeeklyBucket: false,
+          ),
+        );
+        cursor = DateTime(cursor.year, cursor.month, cursor.day + 1);
+      }
+      return List.unmodifiable(points);
+    }
+
+    // 3M (13 weeks) & 6M (26 weeks): consecutive 7-day buckets.
+    final points = <ProgressChartPoint>[];
+    var bucketStart = startDay;
+    while (!bucketStart.isAfter(endDay)) {
+      final rawEnd = DateTime(
+        bucketStart.year,
+        bucketStart.month,
+        bucketStart.day + 6,
+      );
+      final bucketEnd = rawEnd.isAfter(endDay) ? endDay : rawEnd;
+
+      var allSum = 0.0;
+      var allEligibleCount = 0;
+      var habitsSum = 0.0;
+      var habitsEligibleCount = 0;
+      var tasksSum = 0.0;
+      var tasksEligibleCount = 0;
+
+      var habitsDone = 0;
+      var habitsTotal = 0;
+      var tasksDone = 0;
+      var tasksTotal = 0;
+      var unbrokenDays = 0;
+      var goalsCompleted = 0;
+
+      var day = bucketStart;
+      while (!day.isAfter(bucketEnd)) {
+        final eval = dayEvalByKey[DaySettings.dayKey(day)];
+        if (eval != null) {
+          if (eval.hasEligible) {
+            allSum += eval.allRatio;
+            allEligibleCount += 1;
+          }
+          if (eval.summary.habitsTotal > 0) {
+            habitsSum += eval.habitRatio;
+            habitsEligibleCount += 1;
+          }
+          if (eval.summary.tasksTotal > 0) {
+            tasksSum += eval.taskRatio;
+            tasksEligibleCount += 1;
+          }
+          habitsDone += eval.summary.habitsDone;
+          habitsTotal += eval.summary.habitsTotal;
+          tasksDone += eval.summary.tasksDone;
+          tasksTotal += eval.summary.tasksTotal;
+          if (eval.summary.isUnbroken) unbrokenDays += 1;
+          goalsCompleted += eval.summary.goalsCompleted;
+        }
+        day = DateTime(day.year, day.month, day.day + 1);
+      }
+
+      final allPercent = allEligibleCount > 0
+          ? (allSum / allEligibleCount * 100).round().clamp(0, 100)
+          : 0;
+      final habitsPercent = habitsEligibleCount > 0
+          ? (habitsSum / habitsEligibleCount * 100).round().clamp(0, 100)
+          : 0;
+      final tasksPercent = tasksEligibleCount > 0
+          ? (tasksSum / tasksEligibleCount * 100).round().clamp(0, 100)
+          : 0;
+
+      points.add(
+        ProgressChartPoint(
+          startDay: bucketStart,
+          endDay: bucketEnd,
+          label: shortDateFmt.format(bucketStart),
+          detailLabel:
+              '${shortDateFmt.format(bucketStart)} – ${shortDateFmt.format(bucketEnd)}',
+          allPercent: allPercent,
+          habitsPercent: habitsPercent,
+          tasksPercent: tasksPercent,
+          hasEligible: allEligibleCount > 0,
+          habitsDone: habitsDone,
+          habitsTotal: habitsTotal,
+          tasksDone: tasksDone,
+          tasksTotal: tasksTotal,
+          unbrokenDays: unbrokenDays,
+          goalsCompleted: goalsCompleted,
+          isWeeklyBucket: true,
+        ),
+      );
+
+      bucketStart = DateTime(
+        bucketStart.year,
+        bucketStart.month,
+        bucketStart.day + 7,
+      );
+    }
+
+    return List.unmodifiable(points);
   }
 
   static _WindowEval _evaluateWindow({
@@ -216,8 +459,10 @@ abstract class ProgressAggregator {
     required Map<String, DateTime> habitCreatedDay,
     required Map<String, Set<String>> habitsDoneByDay,
     required Map<String, DailyFocus> focusByDay,
+    required Map<String, int> completedGoalsByDayKey,
   }) {
     final daysByKey = <String, ActivityDaySummary>{};
+    final dayEvalByKey = <String, _DayEval>{};
     final weekdayRatios = <int, List<double>>{};
 
     var sumAllRatio = 0.0;
@@ -276,6 +521,7 @@ abstract class ProgressAggregator {
       }
 
       final momentumPercent = (allRatio * 100).round().clamp(0, 100);
+      final goalsCompleted = completedGoalsByDayKey[key] ?? 0;
 
       final hasAnyActivity = habitsDone > 0 || tasksDone > 0;
       if (hasAnyActivity) activeDaysCount += 1;
@@ -299,7 +545,7 @@ abstract class ProgressAggregator {
           ? 4
           : ratioToLevel(allRatio >= 1.0 ? 0.99 : allRatio);
 
-      daysByKey[key] = ActivityDaySummary(
+      final summary = ActivityDaySummary(
         day: cursor,
         dayKey: key,
         habitsDone: habitsDone,
@@ -311,6 +557,19 @@ abstract class ProgressAggregator {
         tasksLevel: ratioToLevel(taskRatio),
         isUnbroken: isUnbroken,
         momentumPercent: momentumPercent,
+        goalsCompleted: goalsCompleted,
+      );
+
+      daysByKey[key] = summary;
+      dayEvalByKey[key] = _DayEval(
+        summary: summary,
+        allRatio: allRatio,
+        habitRatio: habitRatio,
+        taskRatio: taskRatio,
+        allPercent: momentumPercent,
+        habitsPercent: (habitRatio * 100).round().clamp(0, 100),
+        tasksPercent: (taskRatio * 100).round().clamp(0, 100),
+        hasEligible: hasEligible,
       );
 
       cursor = DateTime(cursor.year, cursor.month, cursor.day + 1);
@@ -325,6 +584,7 @@ abstract class ProgressAggregator {
 
     return _WindowEval(
       daysByKey: daysByKey,
+      dayEvalByKey: dayEvalByKey,
       consistencyPercent: consistencyPercent,
       eligibleDaysCount: eligibleDaysCount,
       activeDaysCount: activeDaysCount,
@@ -364,8 +624,31 @@ abstract class ProgressAggregator {
   }
 }
 
+class _DayEval {
+  final ActivityDaySummary summary;
+  final double allRatio;
+  final double habitRatio;
+  final double taskRatio;
+  final int allPercent;
+  final int habitsPercent;
+  final int tasksPercent;
+  final bool hasEligible;
+
+  const _DayEval({
+    required this.summary,
+    required this.allRatio,
+    required this.habitRatio,
+    required this.taskRatio,
+    required this.allPercent,
+    required this.habitsPercent,
+    required this.tasksPercent,
+    required this.hasEligible,
+  });
+}
+
 class _WindowEval {
   final Map<String, ActivityDaySummary> daysByKey;
+  final Map<String, _DayEval> dayEvalByKey;
   final int consistencyPercent;
   final int eligibleDaysCount;
   final int activeDaysCount;
@@ -377,6 +660,7 @@ class _WindowEval {
 
   const _WindowEval({
     required this.daysByKey,
+    required this.dayEvalByKey,
     required this.consistencyPercent,
     required this.eligibleDaysCount,
     required this.activeDaysCount,

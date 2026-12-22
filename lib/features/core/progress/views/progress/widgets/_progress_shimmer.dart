@@ -57,6 +57,18 @@ class _ProgressShimmer extends StatelessWidget {
           Space.y.t16,
           AppShimmer.rectangular(
             width: double.infinity,
+            height: 228,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          Space.y.t16,
+          AppShimmer.rectangular(
+            width: double.infinity,
+            height: 168,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          Space.y.t16,
+          AppShimmer.rectangular(
+            width: double.infinity,
             height: 240,
             borderRadius: BorderRadius.circular(16),
           ),

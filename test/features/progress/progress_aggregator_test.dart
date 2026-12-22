@@ -1,11 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unbroken_mobile/features/core/focus/models/daily_focus.dart';
 import 'package:unbroken_mobile/features/core/focus/models/focus_item.dart';
+import 'package:unbroken_mobile/features/core/goals/domain/goal_horizon.dart';
+import 'package:unbroken_mobile/features/core/goals/domain/goal_progress_calculator.dart';
+import 'package:unbroken_mobile/features/core/goals/models/custom_goal_horizon.dart';
 import 'package:unbroken_mobile/features/core/goals/models/goal.dart';
 import 'package:unbroken_mobile/features/core/habits/models/entry.dart';
 import 'package:unbroken_mobile/features/core/habits/models/habit.dart';
 import 'package:unbroken_mobile/features/core/progress/domain/progress_aggregator.dart';
 import 'package:unbroken_mobile/features/core/progress/domain/progress_range.dart';
+import 'package:unbroken_mobile/features/core/tasks/models/upcoming_task.dart';
 import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
 
 void main() {
@@ -275,20 +279,20 @@ void main() {
       final goals = [
         Goal(
           id: 'g1',
-          folderId: 'f1',
+          horizon: GoalHorizonType.weekly,
           title: 'In range completed',
           isCompleted: true,
           completedAt: DateTime(2026, 11, 10, 14),
         ),
         Goal(
           id: 'g2',
-          folderId: 'f1',
+          horizon: GoalHorizonType.weekly,
           title: 'Incomplete',
           isCompleted: false,
         ),
         Goal(
           id: 'g3',
-          folderId: 'f1',
+          horizon: GoalHorizonType.monthly,
           title: 'Old completed',
           isCompleted: true,
           completedAt: DateTime(2026, 6, 1, 14),
@@ -321,6 +325,94 @@ void main() {
         now: now,
       );
       expect(snapshot6M.daysByKey.length, 182);
+      expect(snapshot3M.chartPoints.length, 13);
+      expect(snapshot3M.chartPoints.every((p) => p.isWeeklyBucket), isTrue);
+      expect(snapshot6M.chartPoints.length, 26);
+    });
+
+    test('1W range produces 7-day window, daily chart points, weekly delta, and GoalsRangeSummary', () {
+      final h1 = Habit(
+        id: 'h_1',
+        name: 'Run',
+        createdAt: DateTime(2026, 10, 1, 8, 0),
+      );
+      final entries = [
+        // 4 days in current 7d (Nov 17..Nov 23)
+        entry('h_1', DateTime(2026, 11, 20)),
+        entry('h_1', DateTime(2026, 11, 21)),
+        entry('h_1', DateTime(2026, 11, 22)),
+        entry('h_1', DateTime(2026, 11, 23)),
+        // 2 days in previous 7d (Nov 10..Nov 16) -> qualifies for >= 2 active days threshold
+        entry('h_1', DateTime(2026, 11, 11)),
+        entry('h_1', DateTime(2026, 11, 12)),
+      ];
+      final customHorizons = [
+        const CustomGoalHorizon(
+          id: 'gh_1',
+          name: 'Q4 Sprint',
+          startDateKey: '2026-10-01',
+          endDateKey: '2026-12-31',
+        ),
+      ];
+      final goals = [
+        const Goal(
+          id: 'gw1',
+          horizon: GoalHorizonType.weekly,
+          title: 'Weekly 1',
+        ),
+        Goal(
+          id: 'gm1',
+          horizon: GoalHorizonType.monthly,
+          title: 'Monthly 1',
+          isCompleted: true,
+          completedAt: DateTime(2026, 11, 22, 12),
+        ),
+        Goal(
+          id: 'gc1',
+          horizon: GoalHorizonType.custom,
+          customHorizonId: 'gh_1',
+          title: 'Custom win',
+          isCompleted: true,
+          completedAt: DateTime(2026, 11, 20, 18),
+        ),
+      ];
+      final tasks = [
+        const UpcomingTask(id: 't1', title: 'Sub 1', sourceGoalId: 'gw1', isCompleted: true),
+        const UpcomingTask(id: 't2', title: 'Sub 2', sourceGoalId: 'gw1', isCompleted: false),
+      ];
+
+      final snapshot = ProgressAggregator.compute(
+        activeHabits: [h1],
+        entries: entries,
+        focusList: const [],
+        goals: goals,
+        customHorizons: customHorizons,
+        tasks: tasks,
+        settings: settings,
+        range: ProgressRange.oneWeek,
+        now: now,
+        observedWindowDays: 21,
+      );
+
+      expect(snapshot.daysByKey.length, 7);
+      expect(snapshot.chartPoints.length, 7);
+      expect(snapshot.chartPoints.every((p) => !p.isWeeklyBucket), isTrue);
+      // Current = 4/7 (57%), Prev = 2/7 (29%) => delta = +28
+      expect(snapshot.deltaVsPreviousPercent, 28);
+
+      // Custom goal completed on Nov 20 + monthly goal on Nov 22 both count in range
+      expect(snapshot.goalsCompletedInRange, 2);
+      expect(snapshot.daysByKey['2026-11-20']!.goalsCompleted, 1);
+      expect(snapshot.daysByKey['2026-11-22']!.goalsCompleted, 1);
+
+      expect(snapshot.goalsSummary.weekly, isNotNull);
+      expect(snapshot.goalsSummary.weekly!.percent, 50); // 1 of 2 linked subtasks done
+      expect(snapshot.goalsSummary.weekly!.completedTasks, 1);
+      expect(snapshot.goalsSummary.weekly!.totalTasks, 2);
+      expect(snapshot.goalsSummary.monthly, isNotNull);
+      expect(snapshot.goalsSummary.monthly!.pace, HorizonGoalPace.completed);
+      expect(snapshot.goalsSummary.customHorizons.length, 1);
+      expect(snapshot.goalsSummary.customHorizons.first.title, 'Q4 Sprint');
     });
   });
 }

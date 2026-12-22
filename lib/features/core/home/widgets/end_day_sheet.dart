@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:unbroken_mobile/configs/configs.dart';
 import 'package:unbroken_mobile/features/core/home/domain/today_summary_calculator.dart';
+import 'package:unbroken_mobile/features/support/settings/domain/unfinished_tasks_action.dart';
 import 'package:unbroken_mobile/shared/widgets/core/buttons/button.dart';
 import 'package:unbroken_mobile/shared/widgets/design/modals/app_modal_base.dart';
 
@@ -11,9 +12,9 @@ Future<void> showEndDaySheet(
   required DateTime tomorrow,
   required TodaySummary todaySummary,
   required int unfinishedTasksCount,
-  required bool defaultCarryOver,
+  required UnfinishedTasksAction defaultAction,
   required int dayEndHour,
-  required ValueChanged<bool> onConfirm,
+  required ValueChanged<UnfinishedTasksAction> onConfirm,
 }) {
   return showAppModalSheet<void>(
     context,
@@ -22,7 +23,7 @@ Future<void> showEndDaySheet(
       tomorrow: tomorrow,
       todaySummary: todaySummary,
       unfinishedTasksCount: unfinishedTasksCount,
-      defaultCarryOver: defaultCarryOver,
+      defaultAction: defaultAction,
       dayEndHour: dayEndHour,
       onConfirm: onConfirm,
     ),
@@ -34,9 +35,9 @@ class EndDaySheet extends StatefulWidget {
   final DateTime tomorrow;
   final TodaySummary todaySummary;
   final int unfinishedTasksCount;
-  final bool defaultCarryOver;
+  final UnfinishedTasksAction defaultAction;
   final int dayEndHour;
-  final ValueChanged<bool> onConfirm;
+  final ValueChanged<UnfinishedTasksAction> onConfirm;
 
   const EndDaySheet({
     super.key,
@@ -44,7 +45,7 @@ class EndDaySheet extends StatefulWidget {
     required this.tomorrow,
     required this.todaySummary,
     required this.unfinishedTasksCount,
-    required this.defaultCarryOver,
+    required this.defaultAction,
     required this.dayEndHour,
     required this.onConfirm,
   });
@@ -54,12 +55,12 @@ class EndDaySheet extends StatefulWidget {
 }
 
 class _EndDaySheetState extends State<EndDaySheet> {
-  late bool _carryOver;
+  late UnfinishedTasksAction _action;
 
   @override
   void initState() {
     super.initState();
-    _carryOver = widget.defaultCarryOver;
+    _action = widget.defaultAction;
   }
 
   String _formatDayEndHour(int hour) {
@@ -81,7 +82,7 @@ class _EndDaySheetState extends State<EndDaySheet> {
       icon: Icon(Icons.nights_stay_rounded, color: AppTheme.c.accent),
       title: 'End $todayName early?',
       subtitle:
-          'Switch to $tomorrowFormatted so you can plan tomorrow\'s tasks now.',
+          'Lock in $todayName permanently and switch to $tomorrowFormatted to plan tomorrow\'s tasks.',
       actions: [
         AppButton(
           label: 'Start Planning $tomorrowName',
@@ -90,7 +91,7 @@ class _EndDaySheetState extends State<EndDaySheet> {
           mainAxisSize: .max,
           onTap: () {
             Navigator.pop(context);
-            widget.onConfirm(_carryOver);
+            widget.onConfirm(_action);
           },
         ),
         AppButton(
@@ -113,11 +114,11 @@ class _EndDaySheetState extends State<EndDaySheet> {
           ),
           if (widget.unfinishedTasksCount > 0) ...[
             Space.y.t12,
-            _CarryOverToggleCard(
+            _UnfinishedTasksActionCard(
               unfinishedCount: widget.unfinishedTasksCount,
               tomorrowName: tomorrowName,
-              value: _carryOver,
-              onChanged: (val) => setState(() => _carryOver = val),
+              action: _action,
+              onChanged: (val) => setState(() => _action = val),
             ),
           ],
         ],
@@ -175,8 +176,8 @@ class _DayWrapUpCard extends StatelessWidget {
           ],
           Text(
             summary.isUnbroken
-                ? '✨ $todayName is unbroken! Ready to plan $tomorrowName.'
-                : 'You can return to $todayName any time before $hourLabel.',
+                ? '✨ $todayName is unbroken! Ending the day permanently locks in today\'s progress and switches to $tomorrowName.'
+                : 'Ending $todayName is permanent — today\'s progress will be locked in and you won\'t be able to go back before $hourLabel.',
             style: AppText.b2.cl(
               summary.isUnbroken ? AppTheme.c.success : AppTheme.c.subText,
             ),
@@ -214,16 +215,16 @@ class _SummaryChip extends StatelessWidget {
   }
 }
 
-class _CarryOverToggleCard extends StatelessWidget {
+class _UnfinishedTasksActionCard extends StatelessWidget {
   final int unfinishedCount;
   final String tomorrowName;
-  final bool value;
-  final ValueChanged<bool> onChanged;
+  final UnfinishedTasksAction action;
+  final ValueChanged<UnfinishedTasksAction> onChanged;
 
-  const _CarryOverToggleCard({
+  const _UnfinishedTasksActionCard({
     required this.unfinishedCount,
     required this.tomorrowName,
-    required this.value,
+    required this.action,
     required this.onChanged,
   });
 
@@ -231,37 +232,74 @@ class _CarryOverToggleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     App.init(context);
     final taskWord = unfinishedCount == 1 ? 'task' : 'tasks';
+    final subtitle = switch (action) {
+      UnfinishedTasksAction.sendToTasks =>
+        'Move remaining $taskWord to Tasks as Old Tasks',
+      UnfinishedTasksAction.rolloverToToday =>
+        'Move remaining $taskWord to $tomorrowName\'s list (today\'s progress stays recorded)',
+      UnfinishedTasksAction.off => 'Leave remaining $taskWord in today\'s history',
+    };
 
     return Container(
-      padding: Space.sym(12, 8),
+      padding: Space.a.t12,
       decoration: BoxDecoration(
         color: AppTheme.c.specBackground,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppTheme.c.border, width: 1),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Text(
+            '$unfinishedCount unfinished $taskWord',
+            style: AppText.b1b.cl(AppTheme.c.text),
+          ),
+          Space.y.t04,
+          Text(subtitle, style: AppText.b2.cl(AppTheme.c.subText)),
+          Space.y.t12,
+          Container(
+            padding: Space.sym(3, 3),
+            decoration: BoxDecoration(
+              color: AppTheme.c.subBackground,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppTheme.c.border, width: 1),
+            ),
+            child: Row(
               children: [
-                Text(
-                  'Carry over $unfinishedCount unfinished $taskWord',
-                  style: AppText.b1b.cl(AppTheme.c.text),
-                ),
-                Space.y.t04,
-                Text(
-                  'Copy remaining tasks to $tomorrowName\'s list',
-                  style: AppText.b2.cl(AppTheme.c.subText),
-                ),
+                for (final option in UnfinishedTasksAction.values)
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => onChanged(option),
+                      behavior: HitTestBehavior.opaque,
+                      child: AnimatedContainer(
+                        duration: AppProps.fast,
+                        curve: Curves.easeOutCubic,
+                        padding: Space.sym(8, 6),
+                        decoration: BoxDecoration(
+                          color: action == option
+                              ? AppTheme.c.specBackground
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(
+                          switch (option) {
+                            UnfinishedTasksAction.sendToTasks => 'To Tasks',
+                            UnfinishedTasksAction.rolloverToToday =>
+                              'To Tomorrow',
+                            UnfinishedTasksAction.off => 'Leave',
+                          },
+                          textAlign: TextAlign.center,
+                          style: AppText.l1b.cl(
+                            action == option
+                                ? AppTheme.c.accent
+                                : AppTheme.c.subText,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
-          ),
-          Space.x.t12,
-          Switch.adaptive(
-            value: value,
-            activeTrackColor: AppTheme.c.accent,
-            onChanged: onChanged,
           ),
         ],
       ),

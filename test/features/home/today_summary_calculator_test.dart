@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:unbroken_mobile/features/core/focus/models/focus_item.dart';
 import 'package:unbroken_mobile/features/core/habits/models/entry.dart';
 import 'package:unbroken_mobile/features/core/habits/models/habit.dart';
 import 'package:unbroken_mobile/features/core/home/domain/today_summary_calculator.dart';
+import 'package:unbroken_mobile/features/core/tasks/models/upcoming_task.dart';
 import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
 
 void main() {
@@ -50,7 +50,9 @@ void main() {
       final halfSummary = TodaySummaryCalculator.compute(
         activeHabits: [h1, h2],
         entries: [entry('h_1', dayKey), entry('h_2', dayKey)],
-        todayTasks: const [FocusItem(id: 's0', text: 'Ship PR', done: false)],
+        todayTasks: const [
+          UpcomingTask(id: 't0', title: 'Ship PR', isCompleted: false),
+        ],
         now: now,
         settings: settings,
       );
@@ -64,7 +66,9 @@ void main() {
       final fullSummary = TodaySummaryCalculator.compute(
         activeHabits: [h1, h2],
         entries: [entry('h_1', dayKey), entry('h_2', dayKey)],
-        todayTasks: const [FocusItem(id: 's0', text: 'Ship PR', done: true)],
+        todayTasks: const [
+          UpcomingTask(id: 't0', title: 'Ship PR', isCompleted: true),
+        ],
         now: now,
         settings: settings,
       );
@@ -88,8 +92,8 @@ void main() {
       expect(summary.isUnbroken, isTrue);
     });
 
-    test('computes at-risk countdown accurately across dayEndHour boundary', () {
-      // 1:30 AM on Nov 24 with dayEndHour=3 => logical day Nov 23, ends at 3:00 AM (1h 30m left)
+    test('marks summary as at-risk across dayEndHour boundary', () {
+      // 1:30 AM on Nov 24 with dayEndHour=3 => logical day Nov 23, ends at 3:00 AM
       final lateNight = DateTime(2026, 11, 24, 1, 30);
       final summary = TodaySummaryCalculator.compute(
         activeHabits: [h1, h2],
@@ -100,7 +104,6 @@ void main() {
       );
 
       expect(summary.isAtRisk, isTrue);
-      expect(summary.atRiskCountdownLabel, '1h 30m left to stay unbroken');
       expect(summary.greeting, 'Protect your streak');
     });
 
@@ -117,7 +120,6 @@ void main() {
       );
       expect(emptyTomorrow.isPlanningTomorrow, isTrue);
       expect(emptyTomorrow.isAtRisk, isFalse);
-      expect(emptyTomorrow.atRiskCountdownLabel, isNull);
       expect(emptyTomorrow.isUnbroken, isFalse);
       expect(emptyTomorrow.habitsCompleted, 0);
       expect(emptyTomorrow.greeting, 'Plan for tomorrow');
@@ -125,13 +127,80 @@ void main() {
       final plannedTomorrow = TodaySummaryCalculator.compute(
         activeHabits: [h1, h2],
         entries: const [],
-        todayTasks: const [FocusItem(id: 's0', text: 'Morning run', done: false)],
+        todayTasks: const [
+          UpcomingTask(id: 't0', title: 'Morning run', isCompleted: false),
+        ],
         now: now,
         settings: earlySettings,
       );
       expect(plannedTomorrow.isPlanningTomorrow, isTrue);
       expect(plannedTomorrow.tasksTotal, 1);
       expect(plannedTomorrow.greeting, 'Tomorrow is taking shape');
+    });
+
+    test('computes combined habit and task work time and decreases remaining time as items complete', () {
+      final now = DateTime(2026, 11, 23, 14, 0);
+      final dayKey = settings.logicalDayKey(now);
+      final timedHabit1 = h1.copyWith(estimatedMinutes: 30);
+      final timedHabit2 = h2.copyWith(estimatedMinutes: 45);
+      final tasks = [
+        const UpcomingTask(
+          id: 't0',
+          title: 'Write spec',
+          isCompleted: false,
+          estimatedMinutes: 60,
+        ),
+        const UpcomingTask(
+          id: 't1',
+          title: 'Send email',
+          isCompleted: false,
+          estimatedMinutes: 15,
+        ),
+      ];
+
+      // Initial: 75m habits + 75m tasks = 150m total, 150m remaining
+      final initial = TodaySummaryCalculator.compute(
+        activeHabits: [timedHabit1, timedHabit2],
+        entries: const [],
+        todayTasks: tasks,
+        now: now,
+        settings: settings,
+      );
+      expect(initial.habitWorkMinutes, 75);
+      expect(initial.taskWorkMinutes, 75);
+      expect(initial.totalWorkMinutes, 150);
+      expect(initial.remainingWorkMinutes, 150);
+
+      // Complete 1 habit (30m) and 1 task (60m) -> 60m remaining
+      final partial = TodaySummaryCalculator.compute(
+        activeHabits: [timedHabit1, timedHabit2],
+        entries: [entry('h_1', dayKey)],
+        todayTasks: [
+          tasks[0].copyWith(isCompleted: true),
+          tasks[1],
+        ],
+        now: now,
+        settings: settings,
+      );
+      expect(partial.totalWorkMinutes, 150);
+      expect(partial.remainingHabitWorkMinutes, 45);
+      expect(partial.remainingTaskWorkMinutes, 15);
+      expect(partial.remainingWorkMinutes, 60);
+      expect(partial.completedWorkMinutes, 90);
+
+      // Complete everything -> 0m remaining, total still 150m
+      final doneAll = TodaySummaryCalculator.compute(
+        activeHabits: [timedHabit1, timedHabit2],
+        entries: [entry('h_1', dayKey), entry('h_2', dayKey)],
+        todayTasks: [
+          tasks[0].copyWith(isCompleted: true),
+          tasks[1].copyWith(isCompleted: true),
+        ],
+        now: now,
+        settings: settings,
+      );
+      expect(doneAll.totalWorkMinutes, 150);
+      expect(doneAll.remainingWorkMinutes, 0);
     });
   });
 }
