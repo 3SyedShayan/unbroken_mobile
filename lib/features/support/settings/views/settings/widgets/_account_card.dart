@@ -63,9 +63,13 @@ class _AccountCard extends StatelessWidget {
                       ),
                     ),
                     Space.x.t04,
-                    Text(
-                      syncState.label,
-                      style: AppText.b2.cl(AppTheme.c.subText),
+                    Expanded(
+                      child: Text(
+                        syncState.label,
+                        style: AppText.b2.cl(AppTheme.c.subText),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                 ),

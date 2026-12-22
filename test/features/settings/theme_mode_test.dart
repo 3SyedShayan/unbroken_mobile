@@ -12,9 +12,13 @@ import 'package:unbroken_mobile/features/core/habits/repositories/habits_repo.da
 import 'package:unbroken_mobile/features/core/habits/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/core/habits/widgets/month_heatmap.dart';
 import 'package:unbroken_mobile/features/core/home/views/home/home.dart';
+import 'package:unbroken_mobile/features/core/tasks/repositories/tasks_repo.dart';
+import 'package:unbroken_mobile/features/core/tasks/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
 import 'package:unbroken_mobile/features/support/settings/repositories/settings_repo.dart';
 import 'package:unbroken_mobile/features/support/settings/viewmodel/cubit.dart';
+import 'package:unbroken_mobile/router/router.dart';
+import 'package:unbroken_mobile/services/notifications/local_notification_service.dart';
 
 class _FakeAuthRepo extends AuthRepo {
   _FakeAuthRepo() : super.test();
@@ -98,18 +102,27 @@ class _FakeFocusRepo extends FocusRepo {
       const Stream.empty();
 }
 
+class _FakeTasksRepo extends TasksRepo {
+  _FakeTasksRepo() : super.test();
+
+  @override
+  Stream<List<Map<String, dynamic>>> observeTasks(String uid) =>
+      Stream.value(const []);
+}
+
+class _FakeNotifications extends LocalNotificationService {
+  _FakeNotifications() : super.test();
+}
+
 class _FakeGoalsRepo extends GoalsRepo {
   _FakeGoalsRepo() : super.test();
 
   @override
-  Stream<List<Map<String, dynamic>>> observeFolders(String uid) =>
+  Stream<List<Map<String, dynamic>>> observeHorizons(String uid) =>
       const Stream.empty();
 
   @override
-  Stream<List<Map<String, dynamic>>> observeGoals(
-    String uid, {
-    String? folderId,
-  }) =>
+  Stream<List<Map<String, dynamic>>> observeGoals(String uid) =>
       const Stream.empty();
 }
 
@@ -182,7 +195,9 @@ void main() {
         final settingsRepo = _FakeSettingsRepo();
         final habitsRepo = _FakeHabitsRepo();
         final focusRepo = _FakeFocusRepo();
+        final tasksRepo = _FakeTasksRepo();
         final goalsRepo = _FakeGoalsRepo();
+        final notifications = _FakeNotifications();
         final settingsCubit = SettingsCubit(repo: settingsRepo);
 
         await tester.pumpWidget(
@@ -196,6 +211,12 @@ void main() {
               BlocProvider<FocusCubit>(
                 create: (_) => FocusCubit(repo: focusRepo),
               ),
+              BlocProvider<TasksCubit>(
+                create: (_) => TasksCubit(
+                  repo: tasksRepo,
+                  notifications: notifications,
+                ),
+              ),
               BlocProvider<GoalsCubit>(
                 create: (_) => GoalsCubit(repo: goalsRepo),
               ),
@@ -207,6 +228,7 @@ void main() {
                   theme: materialLightTheme,
                   darkTheme: materialDarkTheme,
                   themeMode: themeMode,
+                  onGenerateRoute: onGenerateRoutes,
                   builder: (context, child) {
                     App.init(context);
                     return child ?? const SizedBox.shrink();
@@ -220,8 +242,8 @@ void main() {
 
         await tester.pumpAndSettle();
 
-        // Navigate to Settings tab.
-        await tester.tap(find.text('Settings'));
+        // Navigate to Settings from Today's header.
+        await tester.tap(find.byTooltip('Settings'));
         await tester.pumpAndSettle();
 
         expect(find.text('APPEARANCE'), findsOneWidget);
@@ -240,16 +262,20 @@ void main() {
         final darkCtx = tester.element(find.text('APPEARANCE'));
         expect(Theme.of(darkCtx).brightness, Brightness.dark);
 
-        // Render Today, Goals, and Progress tabs in dark mode without exceptions.
-        await tester.tap(find.text('Today'));
+        // Pop back to HomeScreen and render Today, Tasks, Goals, and Progress tabs in dark mode.
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Tasks'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Goals'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Progress'));
         await tester.pumpAndSettle();
 
-        // Return to Settings and switch to Light mode.
-        await tester.tap(find.text('Settings'));
+        // Return to Today, open Settings, and switch to Light mode.
+        await tester.tap(find.text('Today'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Settings'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Light'));
         await tester.pumpAndSettle();

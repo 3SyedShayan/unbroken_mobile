@@ -31,38 +31,133 @@ class _ScreenState extends ChangeNotifier {
   Future<void> signOut(BuildContext context) async {
     await AuthCubit.c(context).signOut();
     if (context.mounted) {
-      AppRoutes.login.pushReplace(context);
+      AppRoutes.login.pushAndClear(context);
     }
+  }
+
+  Future<void> _requestPermissionIfEnabling(
+    BuildContext context,
+    bool enabled, {
+    bool needsExactAlarm = false,
+  }) async {
+    if (!enabled) return;
+    final granted = await LocalNotificationService.ins.requestPermissions();
+    if (!granted && context.mounted) {
+      SnackbarService.instance.showInfo(
+        'Please enable notifications in system settings to receive reminders.',
+        context: context,
+      );
+      return;
+    }
+    if (granted && needsExactAlarm) {
+      await LocalNotificationService.ins.requestExactAlarmPermissionIfNeeded();
+    }
+  }
+
+  void _syncDependentCubits(BuildContext context) {
+    if (!context.mounted) return;
+    final settings = SettingsCubit.c(context).state.settings;
+    TasksCubit.maybeOf(context)?.syncNotificationPreferences(settings);
+    HabitsCubit.maybeOf(context)?.syncNotificationPreferences(settings);
+    ActiveTaskCubit.maybeOf(context)?.syncNotificationPreferences(settings);
+  }
+
+  Future<void> toggleNotificationsEnabled(
+    BuildContext context,
+    bool enabled,
+  ) async {
+    await _requestPermissionIfEnabling(
+      context,
+      enabled,
+      needsExactAlarm: true,
+    );
+    if (!context.mounted) return;
+    await SettingsCubit.c(context).toggleNotificationsEnabled(enabled);
+    if (!context.mounted) return;
+    _syncDependentCubits(context);
+  }
+
+  Future<void> toggleScheduledTaskNotifications(
+    BuildContext context,
+    bool enabled,
+  ) async {
+    await _requestPermissionIfEnabling(
+      context,
+      enabled,
+      needsExactAlarm: true,
+    );
+    if (!context.mounted) return;
+    await SettingsCubit.c(context).toggleScheduledTaskNotifications(enabled);
+    if (!context.mounted) return;
+    _syncDependentCubits(context);
+  }
+
+  Future<void> toggleTaskReminders(BuildContext context, bool enabled) async {
+    await _requestPermissionIfEnabling(
+      context,
+      enabled,
+      needsExactAlarm: true,
+    );
+    if (!context.mounted) return;
+    await SettingsCubit.c(context).toggleTaskReminders(enabled);
+    if (!context.mounted) return;
+    _syncDependentCubits(context);
+  }
+
+  Future<void> toggleHabitReminders(BuildContext context, bool enabled) async {
+    await _requestPermissionIfEnabling(
+      context,
+      enabled,
+      needsExactAlarm: true,
+    );
+    if (!context.mounted) return;
+    await SettingsCubit.c(context).toggleHabitReminders(enabled);
+    if (!context.mounted) return;
+    _syncDependentCubits(context);
   }
 
   Future<void> toggleMorningReminder(BuildContext context, bool enabled) async {
-    if (enabled) {
-      final granted = await LocalNotificationService.ins.requestPermissions();
-      if (!granted && context.mounted) {
-        SnackbarService.instance.showInfo(
-          'Please enable notifications in system settings to receive reminders.',
-          context: context,
-        );
-      }
-    }
-    if (context.mounted) {
-      SettingsCubit.c(context).toggleMorningReminder(enabled);
-    }
+    await _requestPermissionIfEnabling(context, enabled);
+    if (!context.mounted) return;
+    await SettingsCubit.c(context).toggleMorningReminder(enabled);
+    if (!context.mounted) return;
+    _syncDependentCubits(context);
   }
 
   Future<void> toggleNightReminder(BuildContext context, bool enabled) async {
-    if (enabled) {
-      final granted = await LocalNotificationService.ins.requestPermissions();
-      if (!granted && context.mounted) {
-        SnackbarService.instance.showInfo(
-          'Please enable notifications in system settings to receive reminders.',
-          context: context,
-        );
-      }
-    }
-    if (context.mounted) {
-      SettingsCubit.c(context).toggleNightReminder(enabled);
-    }
+    await _requestPermissionIfEnabling(context, enabled);
+    if (!context.mounted) return;
+    await SettingsCubit.c(context).toggleNightReminder(enabled);
+    if (!context.mounted) return;
+    _syncDependentCubits(context);
+  }
+
+  Future<void> toggleActiveTaskOngoingNotifications(
+    BuildContext context,
+    bool enabled,
+  ) async {
+    await _requestPermissionIfEnabling(context, enabled);
+    if (!context.mounted) return;
+    await SettingsCubit.c(
+      context,
+    ).toggleActiveTaskOngoingNotifications(enabled);
+    if (!context.mounted) return;
+    _syncDependentCubits(context);
+  }
+
+  Future<void> toggleActiveTaskTimerAlerts(
+    BuildContext context,
+    bool enabled,
+  ) async {
+    await _requestPermissionIfEnabling(
+      context,
+      enabled,
+      needsExactAlarm: true,
+    );
+    if (!context.mounted) return;
+    await SettingsCubit.c(context).toggleActiveTaskTimerAlerts(enabled);
+    if (!context.mounted) return;
+    _syncDependentCubits(context);
   }
 
   Future<void> pickReminderTime(

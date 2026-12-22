@@ -59,14 +59,11 @@ class _PreferencesSection extends StatelessWidget {
                     SettingsCubit.c(context).toggleSinkCompletedHabits(val),
               ),
               Divider(height: 1, indent: 56, color: AppTheme.c.divider),
-              _ToggleTile(
-                icon: Icons.replay_rounded,
-                title: 'Roll over unfinished tasks',
-                subtitle:
-                    'Carry yesterday\'s unfinished focus tasks forward to today',
-                value: settings.rolloverTasks,
-                onChanged: (val) =>
-                    SettingsCubit.c(context).toggleRolloverTasks(val),
+              _UnfinishedTasksActionTile(
+                action: settings.unfinishedTasksAction,
+                onChanged: (action) => SettingsCubit.c(
+                  context,
+                ).setUnfinishedTasksAction(action),
               ),
             ],
           ),
@@ -116,6 +113,92 @@ class _ToggleTile extends StatelessWidget {
             value: value,
             activeTrackColor: AppTheme.c.accent,
             onChanged: onChanged,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UnfinishedTasksActionTile extends StatelessWidget {
+  final UnfinishedTasksAction action;
+  final ValueChanged<UnfinishedTasksAction> onChanged;
+
+  const _UnfinishedTasksActionTile({
+    required this.action,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    App.init(context);
+
+    return Padding(
+      padding: Space.sym(16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.replay_rounded, size: 22, color: AppTheme.c.accent),
+              Space.x.t16,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Unfinished daily tasks',
+                      style: AppText.b1b.cl(AppTheme.c.text),
+                    ),
+                    Space.y.t04,
+                    Text(
+                      action.description,
+                      style: AppText.b2.cl(AppTheme.c.subText),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          Space.y.t12,
+          Container(
+            padding: Space.sym(3, 3),
+            decoration: BoxDecoration(
+              color: AppTheme.c.subBackground,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppTheme.c.border, width: 1),
+            ),
+            child: Row(
+              children: [
+                for (final option in UnfinishedTasksAction.values)
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => onChanged(option),
+                      behavior: HitTestBehavior.opaque,
+                      child: AnimatedContainer(
+                        duration: AppProps.fast,
+                        curve: Curves.easeOutCubic,
+                        padding: Space.sym(8, 6),
+                        decoration: BoxDecoration(
+                          color: action == option
+                              ? AppTheme.c.specBackground
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(
+                          option.label,
+                          textAlign: TextAlign.center,
+                          style: AppText.l1b.cl(
+                            action == option
+                                ? AppTheme.c.accent
+                                : AppTheme.c.subText,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),

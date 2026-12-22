@@ -19,7 +19,7 @@ class _SettingsProvider {
 
   Future<void> updateSettings(String uid, Map<String, dynamic> raw) async {
     try {
-      // In firestore.rules, users doc permits ONLY these 9 fields:
+      // In firestore.rules, users doc permits ONLY these 11 fields:
       const allowedKeys = {
         'dayEndHour',
         'atRiskWindowHours',
@@ -28,6 +28,8 @@ class _SettingsProvider {
         'hasOnboarded',
         'didCheckInOnce',
         'earlyEndedDayKey',
+        'sleepTimeMinutes',
+        'wakeTimeMinutes',
         'schemaVersion',
         'updatedAt',
       };
@@ -45,6 +47,22 @@ class _SettingsProvider {
           payload['earlyEndedDayKey'] = rawEarlyKey;
         } else {
           payload['earlyEndedDayKey'] = null;
+        }
+      }
+      if (payload.containsKey('sleepTimeMinutes')) {
+        final rawSleep = payload['sleepTimeMinutes'];
+        if (rawSleep is num) {
+          payload['sleepTimeMinutes'] = rawSleep.toInt().clamp(0, 1439);
+        } else {
+          payload.remove('sleepTimeMinutes');
+        }
+      }
+      if (payload.containsKey('wakeTimeMinutes')) {
+        final rawWake = payload['wakeTimeMinutes'];
+        if (rawWake is num) {
+          payload['wakeTimeMinutes'] = rawWake.toInt().clamp(0, 1439);
+        } else {
+          payload.remove('wakeTimeMinutes');
         }
       }
       payload['schemaVersion'] = 1;
@@ -74,14 +92,41 @@ class _SettingsProvider {
           prefs['sinkCompletedHabits'] as bool,
         );
       }
-      if (prefs.containsKey('rolloverTasks')) {
-        await sp.setBool('rolloverTasks', prefs['rolloverTasks'] as bool);
+      if (prefs.containsKey('unfinishedTasksAction')) {
+        await sp.setString(
+          'unfinishedTasksAction',
+          prefs['unfinishedTasksAction'] as String,
+        );
       }
       if (prefs.containsKey('streakSounds')) {
         await sp.setBool('streakSounds', prefs['streakSounds'] as bool);
       }
       if (prefs.containsKey('reminders')) {
         await sp.setBool('reminders', prefs['reminders'] as bool);
+      }
+      if (prefs.containsKey('notificationsEnabled')) {
+        await sp.setBool(
+          'notificationsEnabled',
+          prefs['notificationsEnabled'] as bool,
+        );
+      }
+      if (prefs.containsKey('scheduledTaskNotificationsEnabled')) {
+        await sp.setBool(
+          'scheduledTaskNotificationsEnabled',
+          prefs['scheduledTaskNotificationsEnabled'] as bool,
+        );
+      }
+      if (prefs.containsKey('taskRemindersEnabled')) {
+        await sp.setBool(
+          'taskRemindersEnabled',
+          prefs['taskRemindersEnabled'] as bool,
+        );
+      }
+      if (prefs.containsKey('habitRemindersEnabled')) {
+        await sp.setBool(
+          'habitRemindersEnabled',
+          prefs['habitRemindersEnabled'] as bool,
+        );
       }
       if (prefs.containsKey('morningReminderEnabled')) {
         await sp.setBool(
@@ -107,6 +152,18 @@ class _SettingsProvider {
           prefs['nightReminderTime'] as String,
         );
       }
+      if (prefs.containsKey('activeTaskOngoingEnabled')) {
+        await sp.setBool(
+          'activeTaskOngoingEnabled',
+          prefs['activeTaskOngoingEnabled'] as bool,
+        );
+      }
+      if (prefs.containsKey('activeTaskTimerAlertsEnabled')) {
+        await sp.setBool(
+          'activeTaskTimerAlertsEnabled',
+          prefs['activeTaskTimerAlertsEnabled'] as bool,
+        );
+      }
       if (prefs.containsKey('progressRange')) {
         await sp.setString(
           'progressRange',
@@ -127,6 +184,22 @@ class _SettingsProvider {
           await sp.remove('earlyEndedDayKey');
         }
       }
+      if (prefs.containsKey('sleepTimeMinutes')) {
+        final rawSleep = prefs['sleepTimeMinutes'];
+        if (rawSleep is int) {
+          await sp.setInt('sleepTimeMinutes', rawSleep.clamp(0, 1439));
+        } else {
+          await sp.remove('sleepTimeMinutes');
+        }
+      }
+      if (prefs.containsKey('wakeTimeMinutes')) {
+        final rawWake = prefs['wakeTimeMinutes'];
+        if (rawWake is int) {
+          await sp.setInt('wakeTimeMinutes', rawWake.clamp(0, 1439));
+        } else {
+          await sp.remove('wakeTimeMinutes');
+        }
+      }
     } catch (e, s) {
       throw Fault.fromObjectAndStackTrace(e, s);
     }
@@ -139,16 +212,30 @@ class _SettingsProvider {
         'hasOnboarded': sp.getBool('hasOnboarded') ?? false,
         'didCheckInOnce': sp.getBool('didCheckInOnce') ?? false,
         'sinkCompletedHabits': sp.getBool('sinkCompletedHabits') ?? true,
-        'rolloverTasks': sp.getBool('rolloverTasks') ?? false,
+        'unfinishedTasksAction': sp.getString('unfinishedTasksAction') ??
+            ((sp.getBool('rolloverTasks') ?? false)
+                ? 'rolloverToToday'
+                : 'sendToTasks'),
         'streakSounds': sp.getBool('streakSounds') ?? true,
         'reminders': sp.getBool('reminders') ?? false,
+        'notificationsEnabled': sp.getBool('notificationsEnabled') ?? true,
+        'scheduledTaskNotificationsEnabled':
+            sp.getBool('scheduledTaskNotificationsEnabled') ?? true,
+        'taskRemindersEnabled': sp.getBool('taskRemindersEnabled') ?? true,
+        'habitRemindersEnabled': sp.getBool('habitRemindersEnabled') ?? true,
         'morningReminderEnabled': sp.getBool('morningReminderEnabled') ?? false,
         'morningReminderTime': sp.getString('morningReminderTime') ?? '09:00',
         'nightReminderEnabled': sp.getBool('nightReminderEnabled') ?? false,
         'nightReminderTime': sp.getString('nightReminderTime') ?? '21:00',
+        'activeTaskOngoingEnabled':
+            sp.getBool('activeTaskOngoingEnabled') ?? true,
+        'activeTaskTimerAlertsEnabled':
+            sp.getBool('activeTaskTimerAlertsEnabled') ?? true,
         'progressRange': sp.getString('progressRange') ?? '1m',
         'themeMode': sp.getString('themeMode') ?? 'system',
         'earlyEndedDayKey': sp.getString('earlyEndedDayKey'),
+        'sleepTimeMinutes': sp.getInt('sleepTimeMinutes'),
+        'wakeTimeMinutes': sp.getInt('wakeTimeMinutes'),
       };
     } catch (e, s) {
       throw Fault.fromObjectAndStackTrace(e, s);
@@ -163,14 +250,25 @@ class _SettingsProvider {
         'didCheckInOnce',
         'sinkCompletedHabits',
         'rolloverTasks',
+        'unfinishedTasksAction',
+        'savedTaskCategories',
+        'lastDailyRolloverDayKey',
         'streakSounds',
         'reminders',
+        'notificationsEnabled',
+        'scheduledTaskNotificationsEnabled',
+        'taskRemindersEnabled',
+        'habitRemindersEnabled',
         'morningReminderEnabled',
         'morningReminderTime',
         'nightReminderEnabled',
         'nightReminderTime',
+        'activeTaskOngoingEnabled',
+        'activeTaskTimerAlertsEnabled',
         'progressRange',
         'earlyEndedDayKey',
+        'sleepTimeMinutes',
+        'wakeTimeMinutes',
       ];
       for (final key in userScopedKeys) {
         await sp.remove(key);

@@ -12,9 +12,12 @@ import 'package:unbroken_mobile/features/core/goals/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/core/habits/repositories/habits_repo.dart';
 import 'package:unbroken_mobile/features/core/habits/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/core/splash/views/splash/splash.dart';
+import 'package:unbroken_mobile/features/core/tasks/repositories/tasks_repo.dart';
+import 'package:unbroken_mobile/features/core/tasks/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/support/settings/repositories/settings_repo.dart';
 import 'package:unbroken_mobile/features/support/settings/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/router/routes.dart';
+import 'package:unbroken_mobile/services/notifications/local_notification_service.dart';
 
 class _FakeSettingsRepo extends SettingsRepo {
   _FakeSettingsRepo({Map<String, dynamic>? initialLocal}) : super.test() {
@@ -27,7 +30,7 @@ class _FakeSettingsRepo extends SettingsRepo {
     'hasOnboarded': false,
     'didCheckInOnce': false,
     'sinkCompletedHabits': true,
-    'rolloverTasks': false,
+    'unfinishedTasksAction': 'sendToTasks',
     'streakSounds': true,
     'reminders': false,
     'morningReminderEnabled': false,
@@ -115,16 +118,24 @@ class _FakeFocusRepo extends FocusRepo {
       const Stream.empty();
 }
 
+class _FakeTasksRepo extends TasksRepo {
+  _FakeTasksRepo() : super.test();
+  @override
+  Stream<List<Map<String, dynamic>>> observeTasks(String uid) =>
+      const Stream.empty();
+}
+
+class _FakeNotifications extends LocalNotificationService {
+  _FakeNotifications() : super.test();
+}
+
 class _FakeGoalsRepo extends GoalsRepo {
   _FakeGoalsRepo() : super.test();
   @override
-  Stream<List<Map<String, dynamic>>> observeFolders(String uid) =>
+  Stream<List<Map<String, dynamic>>> observeHorizons(String uid) =>
       const Stream.empty();
   @override
-  Stream<List<Map<String, dynamic>>> observeGoals(
-    String uid, {
-    String? folderId,
-  }) =>
+  Stream<List<Map<String, dynamic>>> observeGoals(String uid) =>
       const Stream.empty();
 }
 
@@ -192,12 +203,16 @@ void main() {
   group('SplashScreen Navigation Routing Flow', () {
     late _FakeHabitsRepo habitsRepo;
     late _FakeFocusRepo focusRepo;
+    late _FakeTasksRepo tasksRepo;
     late _FakeGoalsRepo goalsRepo;
+    late _FakeNotifications notifications;
 
     setUp(() {
       habitsRepo = _FakeHabitsRepo();
       focusRepo = _FakeFocusRepo();
+      tasksRepo = _FakeTasksRepo();
       goalsRepo = _FakeGoalsRepo();
+      notifications = _FakeNotifications();
     });
 
     Widget buildTestApp({
@@ -212,6 +227,9 @@ void main() {
               create: (_) => SettingsCubit(repo: settingsRepo)),
           Provider<HabitsCubit>(create: (_) => HabitsCubit(repo: habitsRepo)),
           Provider<FocusCubit>(create: (_) => FocusCubit(repo: focusRepo)),
+          Provider<TasksCubit>(
+              create: (_) =>
+                  TasksCubit(repo: tasksRepo, notifications: notifications)),
           Provider<GoalsCubit>(create: (_) => GoalsCubit(repo: goalsRepo)),
         ],
         child: MaterialApp(
