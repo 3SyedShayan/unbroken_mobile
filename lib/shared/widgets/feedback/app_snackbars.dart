@@ -55,6 +55,9 @@ class SnackbarService extends ChangeNotifier implements ISnackbarService {
   /// Singleton instance used by the static facade and provider registration.
   static final SnackbarService instance = SnackbarService._();
 
+  /// Maximum (and default) display duration for all app snackbars.
+  static const Duration maxDuration = Duration(seconds: 2);
+
   ScaffoldMessengerState? _resolveMessenger([BuildContext? context]) {
     if (context != null) {
       final local = ScaffoldMessenger.maybeOf(context);
@@ -174,6 +177,9 @@ class SnackbarService extends ChangeNotifier implements ISnackbarService {
 
     messenger.hideCurrentSnackBar();
 
+    final effectiveDuration =
+        duration == null || duration > maxDuration ? maxDuration : duration;
+
     final contentWidget = Row(
       children: [
         Icon(icon, color: Colors.white, size: 24),
@@ -216,7 +222,8 @@ class SnackbarService extends ChangeNotifier implements ISnackbarService {
           horizontal: SpaceToken.t16,
           vertical: 12.sp(),
         ),
-        duration: duration ?? const Duration(seconds: 3),
+        duration: effectiveDuration,
+        persist: false,
         action: action,
         content: onTap != null
             ? InkWell(

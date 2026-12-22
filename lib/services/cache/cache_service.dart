@@ -57,6 +57,46 @@ class CacheService {
     } catch (_) {}
   }
 
+  static const String _rolloverKeyPrefix = 'sp_focus_rollover_day_';
+  static const String _legacyDailyTasksMigratedPrefix =
+      'sp_legacy_daily_tasks_migrated_v1_';
+
+  /// Retrieves the last logical day key on which daily task rollover ran for [uid].
+  Future<String?> getLastDailyRolloverDayKey(String uid) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getString('$_rolloverKeyPrefix$uid');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Persists the last logical day key on which daily task rollover ran for [uid].
+  Future<void> setLastDailyRolloverDayKey(String uid, String dayKey) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('$_rolloverKeyPrefix$uid', dayKey);
+    } catch (_) {}
+  }
+
+  /// Whether legacy `focus` items have already been imported into `upcoming_tasks` for [uid].
+  Future<bool> hasMigratedLegacyDailyTasks(String uid) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool('$_legacyDailyTasksMigratedPrefix$uid') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Marks legacy `focus` → `upcoming_tasks` migration complete for [uid].
+  Future<void> setMigratedLegacyDailyTasks(String uid) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('$_legacyDailyTasksMigratedPrefix$uid', true);
+    } catch (_) {}
+  }
+
   /// Computes a query timestamp with an intentional clock-skew overlap buffer.
   ///
   /// Prevents missing documents when client device clock is ahead of server timestamp.
@@ -79,7 +119,11 @@ class CacheService {
       final prefs = await SharedPreferences.getInstance();
       final keysToRemove = prefs
           .getKeys()
-          .where((k) => k.startsWith(_syncKeyPrefix) || (k.startsWith('sp_') && k.contains('last_search')))
+          .where((k) =>
+              k.startsWith(_syncKeyPrefix) ||
+              k.startsWith(_rolloverKeyPrefix) ||
+              k.startsWith(_legacyDailyTasksMigratedPrefix) ||
+              (k.startsWith('sp_') && k.contains('last_search')))
           .toList();
       for (final k in keysToRemove) {
         await prefs.remove(k);

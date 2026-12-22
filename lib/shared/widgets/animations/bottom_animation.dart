@@ -44,7 +44,6 @@ class AnimatorState extends State<Animator>
     super.dispose();
   }
 
-
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(

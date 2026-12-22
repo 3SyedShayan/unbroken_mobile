@@ -3,11 +3,12 @@ import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unbroken_mobile/features/core/focus/domain/task_estimate.dart';
 import 'package:unbroken_mobile/services/firebase/collections.dart';
 import 'package:unbroken_mobile/services/logging/app_log.dart';
 
 /// One-time cloud migrator that copies any existing `users/{uid}` root document
-/// and subcollections (`habits`, `entries`, `focus`, `goal_folders`, `goals`)
+/// and subcollections (`habits`, `entries`, `focus`, `goal_horizons`, `goal_items`)
 /// into `users/{email}`, sanitizing every document to satisfy `firestore.rules`,
 /// and deletes migrated legacy `users/{uid}` documents once writes succeed.
 abstract final class CloudUidToEmailMigrator {
@@ -17,8 +18,8 @@ abstract final class CloudUidToEmailMigrator {
     'habits',
     'entries',
     'focus',
-    'goal_folders',
-    'goals',
+    'goal_horizons',
+    'goal_items',
   ];
 
   static const Set<String> _allowedEntrySources = {
@@ -41,10 +42,9 @@ abstract final class CloudUidToEmailMigrator {
     'threePerWeek',
   };
 
-  static const Set<String> _allowedCadences = {
+  static const Set<String> _allowedHorizons = {
     'weekly',
     'monthly',
-    'weekend',
     'custom',
   };
 
@@ -285,8 +285,8 @@ abstract final class CloudUidToEmailMigrator {
       'habits' => sanitizeHabitPayload(docID: docID, data: data),
       'entries' => sanitizeEntryPayload(docID: docID, data: data),
       'focus' => sanitizeFocusPayload(docID: docID, data: data),
-      'goal_folders' => sanitizeGoalFolderPayload(docID: docID, data: data),
-      'goals' => sanitizeGoalPayload(docID: docID, data: data),
+      'goal_horizons' => sanitizeGoalHorizonPayload(docID: docID, data: data),
+      'goal_items' => sanitizeGoalItemPayload(docID: docID, data: data),
       _ => null,
     };
   }
@@ -300,6 +300,14 @@ abstract final class CloudUidToEmailMigrator {
     final hasOnboarded = data['hasOnboarded'] as bool? ?? false;
     final didCheckInOnce = data['didCheckInOnce'] as bool? ?? false;
     final earlyEndedDayKey = _validDayKey(data['earlyEndedDayKey'] as String?);
+    final rawSleep = data['sleepTimeMinutes'];
+    final sleepTimeMinutes = rawSleep is num
+        ? rawSleep.toInt().clamp(0, 1439)
+        : null;
+    final rawWake = data['wakeTimeMinutes'];
+    final wakeTimeMinutes = rawWake is num
+        ? rawWake.toInt().clamp(0, 1439)
+        : null;
 
     return <String, dynamic>{
       'dayEndHour': dayEndHour,
@@ -309,6 +317,8 @@ abstract final class CloudUidToEmailMigrator {
       'hasOnboarded': hasOnboarded,
       'didCheckInOnce': didCheckInOnce,
       'earlyEndedDayKey': ?earlyEndedDayKey,
+      'sleepTimeMinutes': ?sleepTimeMinutes,
+      'wakeTimeMinutes': ?wakeTimeMinutes,
       'schemaVersion': 1,
       'updatedAt': FieldValue.serverTimestamp(),
     };
@@ -369,6 +379,30 @@ abstract final class CloudUidToEmailMigrator {
       payload['lastCompletedDayKey'] = lastDay;
     }
 
+    final rawNotes = (data['notes'] as String?)?.trim();
+    if (rawNotes != null && rawNotes.isNotEmpty) {
+      payload['notes'] =
+          rawNotes.length > 5000 ? rawNotes.substring(0, 5000) : rawNotes;
+    }
+
+    final estimatedMinutes = TaskEstimate.parseDynamic(
+      data['estimatedMinutes'],
+    );
+    if (estimatedMinutes != null) {
+      payload['estimatedMinutes'] = estimatedMinutes;
+    }
+
+    final rawStartMinutes = data['scheduledStartMinutes'];
+    final startMinutes = rawStartMinutes is num
+        ? rawStartMinutes.toInt()
+        : null;
+    if (startMinutes != null && startMinutes >= 0 && startMinutes <= 1439) {
+      payload['scheduledStartMinutes'] = startMinutes;
+      if (data['reminderEnabled'] == true) {
+        payload['reminderEnabled'] = true;
+      }
+    }
+
     return (id: id, payload: payload);
   }
 
@@ -427,8 +461,11 @@ abstract final class CloudUidToEmailMigrator {
     final cleanedSlots = <String, Map<String, dynamic>>{};
     var nextIndex = 0;
 
-    for (var idx = 0; idx < 10; idx++) {
-      final slot = rawSlots['$idx'] as Map<String, dynamic>?;
+    final sortedKeys = rawSlots.keys.toList()
+      ..sort((a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0));
+
+    for (final key in sortedKeys) {
+      final slot = rawSlots[key] as Map<String, dynamic>?;
       if (slot == null) continue;
 
       final rawText = (slot['text'] as String? ?? '').trim();
@@ -440,14 +477,24 @@ abstract final class CloudUidToEmailMigrator {
           : (rawSlotId.length > 64 ? rawSlotId.substring(0, 64) : rawSlotId);
       final text = rawText.length > 300 ? rawText.substring(0, 300) : rawText;
       final done = slot['done'] as bool? ?? false;
+      final estimatedMinutes = TaskEstimate.parseDynamic(
+        slot['estimatedMinutes'],
+      );
+      final rawSourceId = (slot['sourceTaskId'] as String?)?.trim();
+      final sourceTaskId = (rawSourceId == null || rawSourceId.isEmpty)
+          ? null
+          : (rawSourceId.length > 64
+              ? rawSourceId.substring(0, 64)
+              : rawSourceId);
 
       cleanedSlots['$nextIndex'] = <String, dynamic>{
         'id': slotId,
         'text': text,
         'done': done,
+        'estimatedMinutes': ?estimatedMinutes,
+        'sourceTaskId': ?sourceTaskId,
       };
       nextIndex++;
-      if (nextIndex >= 10) break;
     }
 
     if (cleanedSlots.isEmpty) return null;
@@ -461,7 +508,7 @@ abstract final class CloudUidToEmailMigrator {
     return (id: dayKey, payload: payload);
   }
 
-  static ({String id, Map<String, dynamic> payload})? sanitizeGoalFolderPayload({
+  static ({String id, Map<String, dynamic> payload})? sanitizeGoalHorizonPayload({
     required String docID,
     required Map<String, dynamic> data,
   }) {
@@ -469,54 +516,58 @@ abstract final class CloudUidToEmailMigrator {
     final id = rawId.length > 64 ? rawId.substring(0, 64) : rawId;
     if (id.isEmpty) return null;
 
+    final startDateKey = _validDayKey(data['startDateKey'] as String?);
+    final endDateKey = _validDayKey(data['endDateKey'] as String?);
+    if (startDateKey == null || endDateKey == null) return null;
+
     final trimmedName = (data['name'] as String? ?? '').trim();
     final name = trimmedName.isEmpty
-        ? 'Folder'
-        : (trimmedName.length > 80
-            ? trimmedName.substring(0, 80)
+        ? 'Horizon'
+        : (trimmedName.length > 60
+            ? trimmedName.substring(0, 60)
             : trimmedName);
-    final rawCadence = data['cadence'] as String? ?? 'custom';
-    final cadence =
-        _allowedCadences.contains(rawCadence) ? rawCadence : 'custom';
-    final rawEmoji = (data['emoji'] as String? ?? '').trim();
-    final emoji = rawEmoji.length > 16 ? rawEmoji.substring(0, 16) : rawEmoji;
-    final colorHex = _validHex(data['colorHex'] as String?, '#E07A5F');
+    final rawIconKey = (data['iconKey'] as String? ?? '').trim();
+    final iconKey = rawIconKey.isEmpty
+        ? 'flag'
+        : (rawIconKey.length > 32 ? rawIconKey.substring(0, 32) : rawIconKey);
+    final colorHex = _validHex(data['colorHex'] as String?, '#5E5CE6');
     final sortOrder =
         ((data['sortOrder'] as num?)?.toInt() ?? 0).clamp(0, 10000);
-    final isArchived = data['isArchived'] as bool? ?? false;
 
     final payload = <String, dynamic>{
       'id': id,
       'name': name,
-      'cadence': cadence,
-      'emoji': emoji,
+      'startDateKey': startDateKey,
+      'endDateKey': endDateKey,
+      'iconKey': iconKey,
       'colorHex': colorHex,
       'sortOrder': sortOrder,
-      'isArchived': isArchived,
       'createdAt': _timestampValue(data['createdAt']) ?? Timestamp.now(),
       'updatedAt':
           _timestampValue(data['updatedAt']) ?? FieldValue.serverTimestamp(),
     };
-
-    final rawPeriodKey = data['periodKey'] as String?;
-    if (rawPeriodKey != null) {
-      payload['periodKey'] = rawPeriodKey.length > 32
-          ? rawPeriodKey.substring(0, 32)
-          : rawPeriodKey;
-    }
     return (id: id, payload: payload);
   }
 
-  static ({String id, Map<String, dynamic> payload})? sanitizeGoalPayload({
+  static ({String id, Map<String, dynamic> payload})? sanitizeGoalItemPayload({
     required String docID,
     required Map<String, dynamic> data,
   }) {
     final rawId = (data['id'] as String? ?? docID).trim();
     final id = rawId.length > 64 ? rawId.substring(0, 64) : rawId;
-    final rawFolderId = (data['folderId'] as String? ?? '').trim();
-    final folderId =
-        rawFolderId.length > 64 ? rawFolderId.substring(0, 64) : rawFolderId;
-    if (id.isEmpty || folderId.isEmpty) return null;
+    if (id.isEmpty) return null;
+
+    final rawHorizon = data['horizon'] as String? ?? 'weekly';
+    final horizon = _allowedHorizons.contains(rawHorizon)
+        ? rawHorizon
+        : 'weekly';
+    final rawCustomHorizonId = (data['customHorizonId'] as String? ?? '').trim();
+    final customHorizonId = rawCustomHorizonId.isEmpty
+        ? null
+        : (rawCustomHorizonId.length > 64
+            ? rawCustomHorizonId.substring(0, 64)
+            : rawCustomHorizonId);
+    if (horizon == 'custom' && customHorizonId == null) return null;
 
     final trimmedTitle = (data['title'] as String? ?? '').trim();
     final title = trimmedTitle.isEmpty
@@ -530,8 +581,8 @@ abstract final class CloudUidToEmailMigrator {
 
     final payload = <String, dynamic>{
       'id': id,
-      'folderId': folderId,
       'title': title,
+      'horizon': horizon,
       'isCompleted': isCompleted,
       'sortOrder': sortOrder,
       'createdAt': _timestampValue(data['createdAt']) ?? Timestamp.now(),
@@ -539,6 +590,14 @@ abstract final class CloudUidToEmailMigrator {
           _timestampValue(data['updatedAt']) ?? FieldValue.serverTimestamp(),
     };
 
+    if (horizon == 'custom' && customHorizonId != null) {
+      payload['customHorizonId'] = customHorizonId;
+    }
+    final rawCategory = (data['category'] as String? ?? '').trim();
+    if (rawCategory.isNotEmpty) {
+      payload['category'] =
+          rawCategory.length > 32 ? rawCategory.substring(0, 32) : rawCategory;
+    }
     final completedAt = _timestampValue(data['completedAt']);
     if (completedAt != null) {
       payload['completedAt'] = completedAt;

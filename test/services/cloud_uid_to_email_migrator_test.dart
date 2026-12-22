@@ -86,6 +86,67 @@ void main() {
       expect(sanitized.payload['colorHex'], equals('#ff5733'));
       expect(sanitized.payload['currentStreak'], equals(12));
       expect(sanitized.payload['lastCompletedDayKey'], equals('2026-11-20'));
+      expect(sanitized.payload.containsKey('notes'), isFalse);
+    });
+
+    test('sanitizeHabitPayload preserves notes, clamps at 5000 chars, and omits blanks', () {
+      final longNotes = 'x' * 5500;
+      final sanitizedLong = CloudUidToEmailMigrator.sanitizeHabitPayload(
+        docID: 'h_read',
+        data: <String, dynamic>{
+          'id': 'h_read',
+          'name': 'Read',
+          'notes': '  $longNotes  ',
+        },
+      );
+      expect(sanitizedLong, isNotNull);
+      expect(sanitizedLong!.payload['notes'], equals('x' * 5000));
+
+      final sanitizedBlank = CloudUidToEmailMigrator.sanitizeHabitPayload(
+        docID: 'h_walk',
+        data: <String, dynamic>{
+          'id': 'h_walk',
+          'name': 'Walk',
+          'notes': '   \n\t  ',
+        },
+      );
+      expect(sanitizedBlank, isNotNull);
+      expect(sanitizedBlank!.payload.containsKey('notes'), isFalse);
+    });
+
+    test('sanitizeHabitPayload preserves valid scheduledStartMinutes & reminderEnabled and strips invalid values', () {
+      final valid = CloudUidToEmailMigrator.sanitizeHabitPayload(
+        docID: 'h_run',
+        data: <String, dynamic>{
+          'id': 'h_run',
+          'name': 'Morning run',
+          'scheduledStartMinutes': 450,
+          'reminderEnabled': true,
+        },
+      );
+      expect(valid, isNotNull);
+      expect(valid!.payload['scheduledStartMinutes'], equals(450));
+      expect(valid.payload['reminderEnabled'], isTrue);
+
+      final unscheduledWithReminder =
+          CloudUidToEmailMigrator.sanitizeHabitPayload(
+            docID: 'h_stretch',
+            data: <String, dynamic>{
+              'id': 'h_stretch',
+              'name': 'Stretch',
+              'scheduledStartMinutes': 2000, // out of range
+              'reminderEnabled': true,
+            },
+          );
+      expect(unscheduledWithReminder, isNotNull);
+      expect(
+        unscheduledWithReminder!.payload.containsKey('scheduledStartMinutes'),
+        isFalse,
+      );
+      expect(
+        unscheduledWithReminder.payload.containsKey('reminderEnabled'),
+        isFalse,
+      );
     });
 
     test('sanitizeEntryPayload parses composite docID and validates fields', () {
@@ -111,9 +172,10 @@ void main() {
       final input = <String, dynamic>{
         'logicalDayKey': '2026-11-24',
         'slots': <String, dynamic>{
-          '0': {'id': 's0', 'text': 'Task A', 'done': false},
+          '0': {'id': 's0', 'text': 'Task A', 'done': false, 'estimatedMinutes': 30},
           '1': {'id': 's1', 'text': '   ', 'done': false}, // empty text
-          '2': {'id': 's2', 'text': 'Task C', 'done': true},
+          '2': {'id': 's2', 'text': 'Task C', 'done': true, 'estimatedMinutes': 5000},
+          '3': {'id': 's3', 'text': 'Task D', 'done': false, 'estimatedMinutes': 0},
         },
       };
 
@@ -125,44 +187,55 @@ void main() {
       expect(sanitized, isNotNull);
       expect(sanitized!.id, equals('2026-11-24'));
       final slots = sanitized.payload['slots'] as Map<String, dynamic>;
-      expect(slots.length, equals(2));
+      expect(slots.length, equals(3));
       expect(slots['0']['text'], equals('Task A'));
+      expect(slots['0']['estimatedMinutes'], equals(30));
       expect(slots['1']['text'], equals('Task C')); // re-indexed from 2 to 1
+      expect(slots['1']['estimatedMinutes'], equals(1440)); // clamped
+      expect(slots['2']['text'], equals('Task D'));
+      expect(slots['2'].containsKey('estimatedMinutes'), isFalse);
     });
 
-    test('sanitizeGoalFolderPayload and sanitizeGoalPayload enforce constraints', () {
-      final folderInput = <String, dynamic>{
-        'id': 'folder_fitness',
-        'name': ' Fitness ',
-        'cadence': 'monthly',
-        'emoji': '💪',
-        'colorHex': '#E07A5F',
+    test('sanitizeGoalHorizonPayload and sanitizeGoalItemPayload enforce constraints', () {
+      final horizonInput = <String, dynamic>{
+        'id': 'gh_fitness',
+        'name': ' Fitness Sprint ',
+        'startDateKey': '2026-04-01',
+        'endDateKey': '2026-06-30',
+        'iconKey': 'fitness',
+        'colorHex': '#4FA96A',
         'sortOrder': 1,
       };
 
-      final folder = CloudUidToEmailMigrator.sanitizeGoalFolderPayload(
-        docID: 'folder_fitness',
-        data: folderInput,
+      final horizon = CloudUidToEmailMigrator.sanitizeGoalHorizonPayload(
+        docID: 'gh_fitness',
+        data: horizonInput,
       );
-      expect(folder, isNotNull);
-      expect(folder!.payload['name'], equals('Fitness'));
-      expect(folder.payload['cadence'], equals('monthly'));
+      expect(horizon, isNotNull);
+      expect(horizon!.payload['name'], equals('Fitness Sprint'));
+      expect(horizon.payload['iconKey'], equals('fitness'));
+      expect(horizon.payload['startDateKey'], equals('2026-04-01'));
+      expect(horizon.payload['endDateKey'], equals('2026-06-30'));
 
       final goalInput = <String, dynamic>{
-        'id': 'goal_run_5k',
-        'folderId': 'folder_fitness',
+        'id': 'g_run_5k',
+        'horizon': 'custom',
+        'customHorizonId': 'gh_fitness',
+        'category': ' Health ',
         'title': ' Run 5k ',
         'isCompleted': false,
         'sortOrder': 0,
       };
 
-      final goal = CloudUidToEmailMigrator.sanitizeGoalPayload(
-        docID: 'goal_run_5k',
+      final goal = CloudUidToEmailMigrator.sanitizeGoalItemPayload(
+        docID: 'g_run_5k',
         data: goalInput,
       );
       expect(goal, isNotNull);
       expect(goal!.payload['title'], equals('Run 5k'));
-      expect(goal.payload['folderId'], equals('folder_fitness'));
+      expect(goal.payload['horizon'], equals('custom'));
+      expect(goal.payload['customHorizonId'], equals('gh_fitness'));
+      expect(goal.payload['category'], equals('Health'));
     });
   });
 }

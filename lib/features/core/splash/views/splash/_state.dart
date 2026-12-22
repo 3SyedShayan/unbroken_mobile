@@ -14,6 +14,7 @@ class _ScreenState extends ChangeNotifier {
     final authCubit = AuthCubit.c(context);
     final habitsCubit = HabitsCubit.c(context);
     final focusCubit = FocusCubit.c(context);
+    final tasksCubit = TasksCubit.c(context);
     final settingsCubit = SettingsCubit.c(context);
     final user = authCubit.state.user;
 
@@ -23,6 +24,8 @@ class _ScreenState extends ChangeNotifier {
       final docId = user.firestoreDocumentId ?? user.uid;
       habitsCubit.startObserving(docId);
       focusCubit.startObserving(docId);
+      tasksCubit.startObserving(docId);
+      unawaited(ActiveTaskCubit.maybeOf(context)?.startObserving(docId));
       final settingsFuture = settingsCubit.startObserving(docId);
 
       await Future.wait([

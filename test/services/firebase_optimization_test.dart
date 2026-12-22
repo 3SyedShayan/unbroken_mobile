@@ -2,19 +2,23 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:unbroken_mobile/features/core/focus/models/focus_item.dart';
 import 'package:unbroken_mobile/features/core/focus/repositories/focus_repo.dart';
 import 'package:unbroken_mobile/features/core/focus/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/core/habits/models/entry.dart';
 import 'package:unbroken_mobile/features/core/habits/models/habit.dart';
 import 'package:unbroken_mobile/features/core/habits/repositories/habits_repo.dart';
 import 'package:unbroken_mobile/features/core/habits/viewmodel/cubit.dart';
+import 'package:unbroken_mobile/features/core/tasks/models/upcoming_task.dart';
+import 'package:unbroken_mobile/features/core/tasks/repositories/tasks_repo.dart';
+import 'package:unbroken_mobile/features/core/tasks/viewmodel/cubit.dart';
+import 'package:unbroken_mobile/features/support/settings/domain/unfinished_tasks_action.dart';
 import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
 import 'package:unbroken_mobile/features/support/settings/repositories/settings_repo.dart';
 import 'package:unbroken_mobile/features/support/settings/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/services/cache/cache_service.dart';
 import 'package:unbroken_mobile/services/firebase/history_window_helper.dart';
 import 'package:unbroken_mobile/services/firebase/sync_status_tracker.dart';
+import 'package:unbroken_mobile/services/notifications/local_notification_service.dart';
 
 class _TrackingHabitsRepo extends HabitsRepo {
   _TrackingHabitsRepo() : super.test();
@@ -130,6 +134,49 @@ class _TrackingFocusRepo extends FocusRepo {
   void dispose() {
     _ctrl.close();
   }
+}
+
+class _TrackingTasksRepo extends TasksRepo {
+  _TrackingTasksRepo() : super.test();
+
+  int upsertTaskCalls = 0;
+  Map<String, dynamic>? lastUpsertedPayload;
+  final List<Map<String, dynamic>> docs = [];
+  final StreamController<List<Map<String, dynamic>>> _ctrl =
+      StreamController<List<Map<String, dynamic>>>.broadcast();
+
+  @override
+  Stream<List<Map<String, dynamic>>> observeTasks(String uid) {
+    scheduleMicrotask(() => _ctrl.add(List<Map<String, dynamic>>.from(docs)));
+    return _ctrl.stream;
+  }
+
+  void emitSnapshot(List<Map<String, dynamic>> raw) {
+    docs
+      ..clear()
+      ..addAll(raw.map((e) => Map<String, dynamic>.from(e)));
+    _ctrl.add(List<Map<String, dynamic>>.from(docs));
+  }
+
+  @override
+  Future<void> upsertTask(
+    String uid,
+    Map<String, dynamic> taskData, {
+    bool isUpdate = false,
+  }) async {
+    upsertTaskCalls++;
+    lastUpsertedPayload = Map<String, dynamic>.from(taskData);
+    final id = taskData['id'] as String;
+    docs.removeWhere((d) => d['id'] == id);
+    docs.add(Map<String, dynamic>.from(taskData));
+    _ctrl.add(List<Map<String, dynamic>>.from(docs));
+  }
+
+  void dispose() => _ctrl.close();
+}
+
+class _SilentNotifications extends LocalNotificationService {
+  _SilentNotifications() : super.test();
 }
 
 class _TrackingSettingsRepo extends SettingsRepo {
@@ -378,35 +425,35 @@ void main() {
     });
   });
 
-  group('FocusCubit Debounce, Resume & Rollover', () {
-    test('debounces rapid updateSlotText edits into a single remote write', () async {
-      final repo = _TrackingFocusRepo();
-      final cubit = FocusCubit(
+  group('TasksCubit & FocusCubit Debounce, Resume & Rollover', () {
+    test('debounces rapid updateTaskTitleDebounced edits into a single remote write', () async {
+      final repo = _TrackingTasksRepo();
+      final cubit = TasksCubit(
         repo: repo,
+        notifications: _SilentNotifications(),
         textDebounceDuration: const Duration(milliseconds: 50),
       );
       cubit.startObserving('u1');
-      const settings = DaySettings(dayEndHour: 3, streakSounds: false);
-      final asOf = DateTime(2026, 11, 23, 12, 0);
+      await Future<void>.delayed(Duration.zero);
 
-      await cubit.addTask(text: 'Draft', asOf: asOf, settings: settings);
-      expect(repo.upsertFocusCalls, 1);
+      final created = await cubit.addTask(
+        title: 'Draft',
+        scheduledDateKey: '2026-11-23',
+      );
+      expect(repo.upsertTaskCalls, 1);
 
-      await cubit.updateSlotText(index: 0, text: 'D', asOf: asOf, settings: settings);
-      await cubit.updateSlotText(index: 0, text: 'Dr', asOf: asOf, settings: settings);
-      await cubit.updateSlotText(index: 0, text: 'Dra', asOf: asOf, settings: settings);
-      await cubit.updateSlotText(index: 0, text: 'Draft final', asOf: asOf, settings: settings);
+      await cubit.updateTaskTitleDebounced(task: created!, title: 'D', pruneEmpty: false);
+      await cubit.updateTaskTitleDebounced(task: created, title: 'Dr', pruneEmpty: false);
+      await cubit.updateTaskTitleDebounced(task: created, title: 'Dra', pruneEmpty: false);
+      await cubit.updateTaskTitleDebounced(task: created, title: 'Draft final');
 
       // Optimistic state is immediate while remote write is still debounced
-      expect(cubit.state.focusForDay('2026-11-23').itemsList.first.text, 'Draft final');
-      expect(repo.upsertFocusCalls, 1);
+      expect(cubit.state.tasksForDay('2026-11-23').first.title, 'Draft final');
+      expect(repo.upsertTaskCalls, 1);
 
       await Future<void>.delayed(const Duration(milliseconds: 80));
-      expect(repo.upsertFocusCalls, 2);
-      expect(
-        (repo.lastUpsertedPayload?['slots'] as Map)['0']['text'],
-        'Draft final',
-      );
+      expect(repo.upsertTaskCalls, 2);
+      expect(repo.lastUpsertedPayload?['title'], 'Draft final');
 
       await cubit.close();
       repo.dispose();
@@ -425,39 +472,51 @@ void main() {
       repo.dispose();
     });
 
-    test('applyRolloverIfEnabled waits for initial snapshot before rolling over unfinished tasks', () async {
-      final repo = _TrackingFocusRepo();
-      final cubit = FocusCubit(repo: repo);
-      cubit.startObserving('u1');
+    test('applyDailyRollover waits for initial snapshot before rolling over unfinished tasks', () async {
+      final repo = _TrackingTasksRepo();
+      final cubit = TasksCubit(
+        repo: repo,
+        notifications: _SilentNotifications(),
+      );
 
       const settings = DaySettings(
         dayEndHour: 3,
-        rolloverTasks: true,
+        unfinishedTasksAction: UnfinishedTasksAction.rolloverToToday,
         streakSounds: false,
       );
       final now = DateTime(2026, 11, 23, 12, 0);
 
-      // Called before initial snapshot arrives -> queued, 0 writes
-      await cubit.applyRolloverIfEnabled(asOf: now, settings: settings);
-      expect(repo.upsertFocusCalls, 0);
+      // Called before startObserving / initial snapshot -> 0 writes
+      await cubit.applyDailyRollover(asOf: now, settings: settings);
+      expect(repo.upsertTaskCalls, 0);
 
-      // Emit snapshot containing yesterday's unfinished task
+      cubit.startObserving('u1');
+      await Future<void>.delayed(Duration.zero);
+
       repo.emitSnapshot([
-        {
-          'logicalDayKey': '2026-11-22',
-          'slots': {
-            '0': const FocusItem(id: 's0', text: 'Carry over me', done: false).toJson(),
-            '1': const FocusItem(id: 's1', text: 'Already done', done: true).toJson(),
-          },
-        },
+        const UpcomingTask(
+          id: 't_1',
+          title: 'Carry over me',
+          scheduledDateKey: '2026-11-22',
+          isCompleted: false,
+        ).toJson(),
+        const UpcomingTask(
+          id: 't_2',
+          title: 'Already done',
+          scheduledDateKey: '2026-11-22',
+          isCompleted: true,
+        ).toJson(),
       ]);
       await Future<void>.delayed(const Duration(milliseconds: 20));
 
-      expect(repo.upsertFocusCalls, 1);
-      final rolled = cubit.state.focusForDay('2026-11-23').itemsList;
+      await cubit.applyDailyRollover(asOf: now, settings: settings);
+
+      expect(repo.upsertTaskCalls, 1);
+      final rolled = cubit.state.tasksForDay('2026-11-23');
       expect(rolled.length, 1);
-      expect(rolled.first.text, 'Carry over me');
-      expect(rolled.first.done, isFalse);
+      expect(rolled.first.id, 't_1');
+      expect(rolled.first.title, 'Carry over me');
+      expect(rolled.first.isCompleted, isFalse);
 
       await cubit.close();
       repo.dispose();
@@ -475,7 +534,9 @@ void main() {
 
       await cubit.setProgressRange('6m');
       await cubit.toggleSinkCompletedHabits(false);
-      await cubit.toggleRolloverTasks(true);
+      await cubit.setUnfinishedTasksAction(
+        UnfinishedTasksAction.rolloverToToday,
+      );
       await cubit.toggleStreakSounds(false);
       await cubit.toggleMorningReminder(true);
       await cubit.setMorningReminderTime('08:15');
@@ -484,7 +545,7 @@ void main() {
 
       expect(repo.updateRemoteCalls, 0);
       expect(repo.localStore['progressRange'], '6m');
-      expect(repo.localStore['rolloverTasks'], isTrue);
+      expect(repo.localStore['unfinishedTasksAction'], 'rolloverToToday');
 
       await cubit.setDayEndHour(2);
       expect(repo.updateRemoteCalls, 1);

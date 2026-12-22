@@ -13,6 +13,8 @@ class _LoginListener extends StatelessWidget {
           final docId = state.user!.firestoreDocumentId ?? state.user!.uid;
           HabitsCubit.c(context).startObserving(docId);
           FocusCubit.c(context).startObserving(docId);
+          TasksCubit.c(context).startObserving(docId);
+          unawaited(ActiveTaskCubit.maybeOf(context)?.startObserving(docId));
           await SettingsCubit.c(context).startObserving(docId);
 
           if (!context.mounted) return;

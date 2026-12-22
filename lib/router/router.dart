@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 // imports
+import 'package:unbroken_mobile/features/core/active_task/views/alarm/task_alarm.dart';
 import 'package:unbroken_mobile/features/core/auth/views/login/login.dart';
-import 'package:unbroken_mobile/features/core/goals/models/goal_folder.dart';
-import 'package:unbroken_mobile/features/core/goals/views/folder_form/folder_form.dart';
+import 'package:unbroken_mobile/features/core/goals/domain/goal_horizon.dart';
+import 'package:unbroken_mobile/features/core/goals/views/horizon_detail/horizon_detail.dart';
 import 'package:unbroken_mobile/features/core/habits/models/habit.dart';
 import 'package:unbroken_mobile/features/core/habits/views/detail/detail.dart';
 import 'package:unbroken_mobile/features/core/habits/views/form/form.dart';
 import 'package:unbroken_mobile/features/core/home/views/home/home.dart';
 import 'package:unbroken_mobile/features/core/onboarding/views/onboarding/onboarding.dart';
 import 'package:unbroken_mobile/features/core/splash/views/splash/splash.dart';
+import 'package:unbroken_mobile/features/core/tasks/views/day_plan/day_plan.dart';
+import 'package:unbroken_mobile/features/support/settings/views/settings/settings.dart';
 import 'package:unbroken_mobile/router/routes.dart';
 
 final navigator = GlobalKey<NavigatorState>();
@@ -39,10 +42,26 @@ Route<dynamic>? onGenerateRoutes(RouteSettings settings) {
         child: HabitFormScreen(habit: habit),
         settings: settings,
       );
-    case AppRoutes.goalFolderForm:
-      final folder = settings.arguments as GoalFolder?;
+    case AppRoutes.goalHorizonDetail:
+      final horizonRef = settings.arguments as GoalHorizonRef;
+      return MaterialPageRoute(
+        builder: (_) => GoalHorizonDetailScreen(horizonRef: horizonRef),
+        settings: settings,
+      );
+    case AppRoutes.settings:
       return SlideUpRoute(
-        child: FolderFormScreen(folder: folder),
+        child: const SettingsScreen(),
+        settings: settings,
+      );
+    case AppRoutes.taskAlarm:
+      return SlideUpRoute(
+        child: const TaskAlarmScreen(),
+        settings: settings,
+      );
+    case AppRoutes.dayPlan:
+      final nowBuilder = settings.arguments as DateTime Function()?;
+      return SlideUpRoute(
+        child: DayPlanScreen(nowBuilder: nowBuilder),
         settings: settings,
       );
     default:

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:unbroken_mobile/configs/configs.dart';
@@ -5,8 +7,9 @@ import 'package:unbroken_mobile/configs/configs.dart';
 part '_calendar_month_grid.dart';
 part '_heatmap_cell.dart';
 part '_week_columns_grid.dart';
+part '_week_strip_grid.dart';
 
-enum HeatmapLayout { calendarMonth, weekColumns }
+enum HeatmapLayout { weekStrip, calendarMonth, weekColumns }
 
 /// GitHub-style multi-shade activity heatmap supporting 1M calendar grids and
 /// multi-month week-column matrices with 5 intensity levels (0..4).
@@ -65,7 +68,18 @@ class AppActivityHeatmap extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (layout == HeatmapLayout.calendarMonth)
+        if (layout == HeatmapLayout.weekStrip)
+          _WeekStripGrid(
+            baseColor: baseColor,
+            today: normalizedToday,
+            days: days,
+            showDayNumbers: showDayNumbers,
+            maxCellSize: maxCellSize,
+            selectedDay: normalizedSelected,
+            levelForDate: levelForDate,
+            onDayTap: onDayTap,
+          )
+        else if (layout == HeatmapLayout.calendarMonth)
           _CalendarMonthGrid(
             baseColor: baseColor,
             today: normalizedToday,

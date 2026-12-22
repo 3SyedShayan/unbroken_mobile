@@ -19,11 +19,20 @@ abstract final class Collections {
   /// User Today's 3 focus subcollection: `users/{uid}/focus`
   static const String focus = 'focus';
 
-  /// User goal folders subcollection: `users/{uid}/goal_folders`
-  static const String goalFolders = 'goal_folders';
+  /// User custom goal horizons subcollection: `users/{uid}/goal_horizons`
+  static const String goalHorizons = 'goal_horizons';
 
-  /// User goals subcollection: `users/{uid}/goals`
-  static const String goals = 'goals';
+  /// User goal items subcollection: `users/{uid}/goal_items`
+  static const String goalItems = 'goal_items';
+
+  /// User upcoming tasks & reminders subcollection: `users/{uid}/upcoming_tasks`
+  static const String upcomingTasks = 'upcoming_tasks';
+
+  /// User active ("Currently Doing") task subcollection: `users/{uid}/active_task`
+  static const String activeTask = 'active_task';
+
+  /// Single document id inside [activeTask].
+  static const String activeTaskDocId = 'current';
 
   /// User settings alias subcollection: `users/{uid}/settings`
   static const String settings = 'settings';
@@ -76,18 +85,31 @@ abstract final class Collections {
   static String focusDocPath(String uid, String logicalDayKey) =>
       '$users/$uid/$focus/$logicalDayKey';
 
-  /// Canonical path to a user's goal folders collection: `users/{uid}/goal_folders`
-  static String goalFoldersCollectionPath(String uid) =>
-      '$users/$uid/$goalFolders';
+  /// Canonical path to a user's custom goal horizons collection: `users/{uid}/goal_horizons`
+  static String goalHorizonsCollectionPath(String uid) =>
+      '$users/$uid/$goalHorizons';
 
-  /// Canonical path to a specific goal folder document: `users/{uid}/goal_folders/{folderId}`
-  static String goalFolderDocPath(String uid, String folderId) =>
-      '$users/$uid/$goalFolders/$folderId';
+  /// Canonical path to a specific custom goal horizon document: `users/{uid}/goal_horizons/{horizonId}`
+  static String goalHorizonDocPath(String uid, String horizonId) =>
+      '$users/$uid/$goalHorizons/$horizonId';
 
-  /// Canonical path to a user's goals collection: `users/{uid}/goals`
-  static String goalsCollectionPath(String uid) => '$users/$uid/$goals';
+  /// Canonical path to a user's goal items collection: `users/{uid}/goal_items`
+  static String goalItemsCollectionPath(String uid) =>
+      '$users/$uid/$goalItems';
 
-  /// Canonical path to a specific goal document: `users/{uid}/goals/{goalId}`
-  static String goalDocPath(String uid, String goalId) =>
-      '$users/$uid/$goals/$goalId';
+  /// Canonical path to a specific goal item document: `users/{uid}/goal_items/{goalId}`
+  static String goalItemDocPath(String uid, String goalId) =>
+      '$users/$uid/$goalItems/$goalId';
+
+  /// Canonical path to a user's upcoming tasks collection: `users/{uid}/upcoming_tasks`
+  static String upcomingTasksCollectionPath(String uid) =>
+      '$users/$uid/$upcomingTasks';
+
+  /// Canonical path to a specific upcoming task document: `users/{uid}/upcoming_tasks/{taskId}`
+  static String upcomingTaskDocPath(String uid, String taskId) =>
+      '$users/$uid/$upcomingTasks/$taskId';
+
+  /// Canonical path to the active task document: `users/{uid}/active_task/current`
+  static String activeTaskDocPath(String uid) =>
+      '$users/$uid/$activeTask/$activeTaskDocId';
 }
