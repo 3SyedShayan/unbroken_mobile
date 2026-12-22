@@ -18,6 +18,10 @@ _Habit _$HabitFromJson(Map<String, dynamic> json) => _Habit(
   bestStreak: (json['bestStreak'] as num?)?.toInt() ?? 0,
   totalCheckIns: (json['totalCheckIns'] as num?)?.toInt() ?? 0,
   lastCompletedDayKey: json['lastCompletedDayKey'] as String?,
+  notes: json['notes'] as String?,
+  estimatedMinutes: (json['estimatedMinutes'] as num?)?.toInt(),
+  scheduledStartMinutes: (json['scheduledStartMinutes'] as num?)?.toInt(),
+  reminderEnabled: json['reminderEnabled'] as bool? ?? false,
   createdAt: DateTime.parse(json['createdAt'] as String),
   updatedAt: json['updatedAt'] == null
       ? null
@@ -36,6 +40,10 @@ Map<String, dynamic> _$HabitToJson(_Habit instance) => <String, dynamic>{
   'bestStreak': instance.bestStreak,
   'totalCheckIns': instance.totalCheckIns,
   'lastCompletedDayKey': instance.lastCompletedDayKey,
+  'notes': instance.notes,
+  'estimatedMinutes': instance.estimatedMinutes,
+  'scheduledStartMinutes': instance.scheduledStartMinutes,
+  'reminderEnabled': instance.reminderEnabled,
   'createdAt': instance.createdAt.toIso8601String(),
   'updatedAt': instance.updatedAt?.toIso8601String(),
 };

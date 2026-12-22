@@ -3,7 +3,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'entry.freezed.dart';
 part 'entry.g.dart';
 
-@freezed
+@Freezed(fromJson: true, toJson: true)
 abstract class Entry with _$Entry {
   const Entry._();
 

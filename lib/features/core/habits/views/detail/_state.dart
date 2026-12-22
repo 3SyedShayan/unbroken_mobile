@@ -6,6 +6,14 @@ class _ScreenState extends ChangeNotifier {
 
   final Habit initialHabit;
   bool _disposed = false;
+  bool _isDetailsExpanded = false;
+
+  bool get isDetailsExpanded => _isDetailsExpanded;
+
+  void toggleDetailsExpanded() {
+    _isDetailsExpanded = !_isDetailsExpanded;
+    notifyListeners();
+  }
 
   _ScreenState(BuildContext context, {required this.initialHabit}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {

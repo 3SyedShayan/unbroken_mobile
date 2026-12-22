@@ -3,11 +3,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:unbroken_mobile/configs/configs.dart';
+import 'package:unbroken_mobile/features/core/focus/domain/task_estimate.dart';
+import 'package:unbroken_mobile/features/core/focus/widgets/task_estimate_sheet.dart';
 import 'package:unbroken_mobile/features/core/habits/domain/habit_metrics.dart';
 import 'package:unbroken_mobile/features/core/habits/models/habit.dart';
 import 'package:unbroken_mobile/features/core/habits/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/core/habits/widgets/flame_hero.dart';
+import 'package:unbroken_mobile/features/core/habits/widgets/habit_schedule_sheet.dart';
 import 'package:unbroken_mobile/features/core/habits/widgets/month_heatmap.dart';
+import 'package:unbroken_mobile/features/core/tasks/domain/day_schedule_planner.dart';
+import 'package:unbroken_mobile/features/core/tasks/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
 import 'package:unbroken_mobile/features/support/settings/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/router/routes.dart';
@@ -16,6 +21,7 @@ import 'package:unbroken_mobile/shared/widgets/design/heatmap/app_activity_heatm
 
 part '_state.dart';
 part 'widgets/_detail_header.dart';
+part 'widgets/_details_card.dart';
 part 'widgets/_heatmaps_section.dart';
 part 'widgets/_hero_flame_block.dart';
 part 'widgets/_stat_cards.dart';
@@ -102,9 +108,86 @@ class _Body extends StatelessWidget {
                                     day: today,
                                     settings: settings,
                                   ),
+                              onDurationTap: () => showTaskEstimateSheet(
+                                context,
+                                initialMinutes: liveHabit.estimatedMinutes,
+                                onSelected: (minutes) {
+                                  HabitsCubit.c(context).updateHabit(
+                                    liveHabit.copyWith(
+                                      estimatedMinutes: minutes,
+                                    ),
+                                  );
+                                },
+                              ),
+                              onScheduleTap: () {
+                                final dayKey = settings.activeDayKey(now);
+                                final dayTasks =
+                                    TasksCubit.maybeOf(context)
+                                        ?.state
+                                        .tasksForDay(
+                                          dayKey,
+                                          dayEndHour: settings.dayEndHour,
+                                        ) ??
+                                    const [];
+                                final activeHabits = habitsState.activeHabits(
+                                  settings.habitOrder,
+                                );
+                                final completedIds = activeHabits
+                                    .where(
+                                      (h) => habitsState.isCompleted(
+                                        habit: h,
+                                        asOf: now,
+                                        settings: settings,
+                                      ),
+                                    )
+                                    .map((h) => h.id)
+                                    .toSet();
+                                showHabitScheduleSheet(
+                                  context,
+                                  habitName: liveHabit.name,
+                                  emoji: liveHabit.emoji,
+                                  accentColor: liveHabit.color,
+                                  excludeHabitId: liveHabit.id,
+                                  initialStartMinutes:
+                                      liveHabit.scheduledStartMinutes,
+                                  initialEstimatedMinutes:
+                                      liveHabit.estimatedMinutes,
+                                  initialReminderEnabled:
+                                      liveHabit.reminderEnabled,
+                                  isAlreadyScheduled: liveHabit.isScheduled,
+                                  dayTasks: dayTasks,
+                                  scheduledHabits: activeHabits,
+                                  completedHabitIds: completedIds,
+                                  now: now,
+                                  settings: settings,
+                                  onSave: ({
+                                    required int startMinutes,
+                                    int? estimatedMinutes,
+                                    required bool reminderEnabled,
+                                  }) {
+                                    HabitsCubit.c(context).scheduleHabit(
+                                      liveHabit,
+                                      startMinutes: startMinutes,
+                                      estimatedMinutes: estimatedMinutes,
+                                      clearEstimatedMinutes:
+                                          estimatedMinutes == null,
+                                      reminderEnabled: reminderEnabled,
+                                    );
+                                  },
+                                  onClearSchedule: () => HabitsCubit.c(
+                                    context,
+                                  ).clearHabitSchedule(liveHabit),
+                                );
+                              },
                             ),
                             Space.y.t20,
                             _StatCards(metrics: metrics),
+                            Space.y.t20,
+                            _DetailsCard(
+                              habit: liveHabit,
+                              onEdit: () =>
+                                  screenState.openEdit(context, liveHabit),
+                            ),
                             Space.y.t24,
                             _ThisWeekSection(
                               habit: liveHabit,

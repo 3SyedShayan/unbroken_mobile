@@ -1,17 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:unbroken_mobile/configs/configs.dart';
+import 'package:unbroken_mobile/features/core/focus/domain/task_estimate.dart';
+import 'package:unbroken_mobile/features/core/focus/widgets/task_estimate_sheet.dart';
 import 'package:unbroken_mobile/features/core/habits/models/habit.dart';
 import 'package:unbroken_mobile/features/core/habits/viewmodel/cubit.dart';
+import 'package:unbroken_mobile/features/core/habits/widgets/habit_schedule_sheet.dart';
+import 'package:unbroken_mobile/features/core/tasks/domain/day_schedule_planner.dart';
+import 'package:unbroken_mobile/features/core/tasks/viewmodel/cubit.dart';
+import 'package:unbroken_mobile/features/support/settings/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/shared/widgets/core/buttons/button.dart';
 import 'package:unbroken_mobile/shared/widgets/core/screen/screen.dart';
 
 part '_state.dart';
 part 'static/_form_keys.dart';
 part 'widgets/_color_picker_row.dart';
+part 'widgets/_duration_picker_row.dart';
 part 'widgets/_emoji_picker_grid.dart';
 part 'widgets/_form_header.dart';
+part 'widgets/_notes_input.dart';
 part 'widgets/_preview_tile.dart';
+part 'widgets/_schedule_picker_row.dart';
 
 class HabitFormScreen extends StatelessWidget {
   final Habit? habit; // null for create, non-null for edit
@@ -39,6 +48,7 @@ class _Body extends StatelessWidget {
 
     return Screen(
       keyboardHandler: true,
+      resizeToAvoidBottomInset: true,
       child: Container(
         decoration: BoxDecoration(
           gradient: AppTheme.c.screenGradient,
@@ -125,6 +135,33 @@ class _Body extends StatelessWidget {
                       selectedHex: screenState.colorHex,
                       palette: HabitPalette.colors,
                       onSelected: screenState.setColorHex,
+                    ),
+                    Space.y.t20,
+                    _DurationPickerRow(
+                      estimatedMinutes: screenState.estimatedMinutes,
+                      accentColor: activeColor,
+                      onPick: () => showTaskEstimateSheet(
+                        context,
+                        initialMinutes: screenState.estimatedMinutes,
+                        onSelected: screenState.setEstimatedMinutes,
+                      ),
+                      onClear: () => screenState.setEstimatedMinutes(null),
+                    ),
+                    Space.y.t20,
+                    _SchedulePickerRow(
+                      scheduledStartMinutes: screenState.scheduledStartMinutes,
+                      reminderEnabled: screenState.reminderEnabled,
+                      accentColor: activeColor,
+                      onPick: () => screenState.openScheduleSheet(
+                        context,
+                        accentColor: activeColor,
+                      ),
+                      onClear: screenState.clearSchedule,
+                    ),
+                    Space.y.t20,
+                    _NotesInput(
+                      controller: screenState.notesController,
+                      onChanged: (_) => screenState.onNotesChanged(),
                     ),
                     if (screenState.isEdit) ...[
                       Space.y.t32,

@@ -5,7 +5,7 @@ import 'package:unbroken_mobile/configs/configs.dart';
 part 'habit.freezed.dart';
 part 'habit.g.dart';
 
-@freezed
+@Freezed(fromJson: true, toJson: true)
 abstract class Habit with _$Habit {
   const Habit._();
 
@@ -21,6 +21,10 @@ abstract class Habit with _$Habit {
     @Default(0) int bestStreak,
     @Default(0) int totalCheckIns,
     String? lastCompletedDayKey,
+    String? notes,
+    int? estimatedMinutes,
+    int? scheduledStartMinutes,
+    @Default(false) bool reminderEnabled,
     required DateTime createdAt,
     DateTime? updatedAt,
   }) = _Habit;
@@ -61,10 +65,30 @@ abstract class Habit with _$Habit {
     if (updatedAt != null) {
       sanitized['updatedAt'] = updatedAt.toIso8601String();
     }
+    final rawStart = sanitized['scheduledStartMinutes'];
+    if (rawStart is num) {
+      final mins = rawStart.toInt();
+      if (mins >= 0 && mins <= 1439) {
+        sanitized['scheduledStartMinutes'] = mins;
+      } else {
+        sanitized['scheduledStartMinutes'] = null;
+      }
+    } else if (rawStart != null) {
+      sanitized['scheduledStartMinutes'] = null;
+    }
     return _$HabitFromJson(sanitized);
   }
 
+  static const int maxNotesLength = 5000;
+
   Color get color => HabitPalette.parse(colorHex);
+
+  bool get hasNotes => (notes ?? '').trim().isNotEmpty;
+
+  bool get isScheduled =>
+      scheduledStartMinutes != null &&
+      scheduledStartMinutes! >= 0 &&
+      scheduledStartMinutes! <= 1439;
 
   static String generateId({required String name, DateTime? createdAt}) {
     final date = createdAt ?? DateTime.now();

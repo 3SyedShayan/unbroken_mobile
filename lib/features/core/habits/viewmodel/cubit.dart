@@ -7,17 +7,20 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:unbroken_mobile/configs/configs.dart';
 import 'package:unbroken_mobile/core/lifecycle/sign_out_cleanup_registry.dart';
+import 'package:unbroken_mobile/features/core/focus/domain/task_estimate.dart';
 import 'package:unbroken_mobile/features/core/habits/domain/streak_calculator.dart';
 import 'package:unbroken_mobile/features/core/habits/models/entry.dart';
 import 'package:unbroken_mobile/features/core/habits/models/habit.dart';
 import 'package:unbroken_mobile/features/core/habits/models/streak_stats.dart';
 import 'package:unbroken_mobile/features/core/habits/repositories/habits_repo.dart';
+import 'package:unbroken_mobile/features/core/tasks/domain/day_schedule_planner.dart';
 import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
 import 'package:unbroken_mobile/services/cache/cache_service.dart';
 import 'package:unbroken_mobile/services/firebase/firebase_config.dart';
 import 'package:unbroken_mobile/services/firebase/history_window_helper.dart';
 import 'package:unbroken_mobile/services/firebase/sync_status_tracker.dart';
 import 'package:unbroken_mobile/services/logging/app_log.dart';
+import 'package:unbroken_mobile/services/notifications/local_notification_service.dart';
 
 part 'state.dart';
 
@@ -25,13 +28,24 @@ class HabitsCubit extends Cubit<HabitsState> {
   static HabitsCubit c(BuildContext context, [bool listen = false]) =>
       BlocProvider.of<HabitsCubit>(context, listen: listen);
 
+  static HabitsCubit? maybeOf(BuildContext context, [bool listen = false]) {
+    try {
+      return BlocProvider.of<HabitsCubit>(context, listen: listen);
+    } catch (_) {
+      return null;
+    }
+  }
+
   final HabitsRepo _repo;
   final CacheService _cacheService;
+  final LocalNotificationService _notifications;
   StreamSubscription<List<Map<String, dynamic>>>? _habitsSub;
   StreamSubscription<List<Map<String, dynamic>>>? _entriesSub;
   String? _currentUid;
   String? _subscribedHotWindowKey;
   int _observedWindowDays = 0;
+  bool _allowHabitReminders = true;
+  final Set<String> _scheduledHabitNotificationIds = {};
 
   List<Entry> _hotEntries = const [];
   final Map<String, List<Entry>> _coldEntriesByMonth = {};
@@ -40,10 +54,14 @@ class HabitsCubit extends Cubit<HabitsState> {
 
   int get observedWindowDays => _observedWindowDays;
 
-  HabitsCubit({HabitsRepo? repo, CacheService? cacheService})
-    : _repo = repo ?? HabitsRepo.ins,
-      _cacheService = cacheService ?? CacheService.ins,
-      super(HabitsState.def()) {
+  HabitsCubit({
+    HabitsRepo? repo,
+    CacheService? cacheService,
+    LocalNotificationService? notifications,
+  }) : _repo = repo ?? HabitsRepo.ins,
+       _cacheService = cacheService ?? CacheService.ins,
+       _notifications = notifications ?? LocalNotificationService.ins,
+       super(HabitsState.def()) {
     SignOutCleanupRegistry.ins.register(_clearOnSignOut);
   }
 
@@ -52,9 +70,11 @@ class HabitsCubit extends Cubit<HabitsState> {
     await _entriesSub?.cancel();
     _habitsSub = null;
     _entriesSub = null;
+    await _cancelAllHabitReminders();
     _currentUid = null;
     _subscribedHotWindowKey = null;
     _observedWindowDays = 0;
+    _allowHabitReminders = true;
     _hotEntries = const [];
     _coldEntriesByMonth.clear();
     _loadedColdMonths.clear();
@@ -62,6 +82,60 @@ class HabitsCubit extends Cubit<HabitsState> {
     if (!isClosed) {
       emit(HabitsState.def());
     }
+  }
+
+  Future<void> syncNotificationPreferences(DaySettings settings) async {
+    final nextAllow = settings.effectiveHabitRemindersEnabled;
+    _allowHabitReminders = nextAllow;
+    await _syncHabitReminders(state.habits);
+  }
+
+  Future<void> _cancelAllHabitReminders() async {
+    final ids = <String>{
+      ..._scheduledHabitNotificationIds,
+      ...state.habits.map((h) => h.id),
+    };
+    _scheduledHabitNotificationIds.clear();
+    for (final id in ids) {
+      await _notifications.cancelHabitReminder(id);
+    }
+  }
+
+  Future<void> _syncHabitReminders(List<Habit> habits) async {
+    if (!_allowHabitReminders) {
+      final toCancel = <String>{
+        ..._scheduledHabitNotificationIds,
+        ...habits.map((h) => h.id),
+      };
+      _scheduledHabitNotificationIds.clear();
+      for (final id in toCancel) {
+        await _notifications.cancelHabitReminder(id);
+      }
+      return;
+    }
+
+    final activeScheduledIds = <String>{};
+    for (final habit in habits) {
+      if (!habit.isArchived && habit.isScheduled && habit.reminderEnabled) {
+        activeScheduledIds.add(habit.id);
+        await _notifications.scheduleHabitReminder(
+          habitId: habit.id,
+          habitName: habit.name,
+          emoji: habit.emoji,
+          startMinutes: habit.scheduledStartMinutes!,
+        );
+      }
+    }
+
+    final staleIds = _scheduledHabitNotificationIds.difference(
+      activeScheduledIds,
+    );
+    for (final id in staleIds) {
+      await _notifications.cancelHabitReminder(id);
+    }
+    _scheduledHabitNotificationIds
+      ..clear()
+      ..addAll(activeScheduledIds);
   }
 
   void ensureHistoryWindowDays(int days) {
@@ -256,6 +330,7 @@ class HabitsCubit extends Cubit<HabitsState> {
                   fetch: state.fetch.toSuccess(data: habits),
                 ),
               );
+              unawaited(_syncHabitReminders(habits));
             }
           },
           onError: (Object e, StackTrace s) {
@@ -284,6 +359,7 @@ class HabitsCubit extends Cubit<HabitsState> {
     habit: habit,
     day: settings.logicalDay(asOf),
     settings: settings,
+    now: asOf,
   );
 
   /// Records a check-in for a wall-clock timestamp [asOf] by resolving its logical day.
@@ -295,6 +371,7 @@ class HabitsCubit extends Cubit<HabitsState> {
     habit: habit,
     day: settings.logicalDay(asOf),
     settings: settings,
+    now: asOf,
   );
 
   /// Removes a check-in for a wall-clock timestamp [asOf] by resolving its logical day.
@@ -306,6 +383,7 @@ class HabitsCubit extends Cubit<HabitsState> {
     habit: habit,
     day: settings.logicalDay(asOf),
     settings: settings,
+    now: asOf,
   );
 
   /// Toggles check-in for an already-resolved logical calendar [day] (no `dayEndHour` shift).
@@ -559,6 +637,10 @@ class HabitsCubit extends Cubit<HabitsState> {
     required String name,
     required String emoji,
     required String colorHex,
+    String? notes,
+    int? estimatedMinutes,
+    int? scheduledStartMinutes,
+    bool reminderEnabled = false,
     List<String>? habitOrder,
   }) async {
     if (_currentUid == null) return;
@@ -575,11 +657,25 @@ class HabitsCubit extends Cubit<HabitsState> {
     final safeName = trimmedName.length > 100
         ? trimmedName.substring(0, 100)
         : trimmedName;
+    final trimmedNotes = notes?.trim();
+    final safeNotes = (trimmedNotes == null || trimmedNotes.isEmpty)
+        ? null
+        : (trimmedNotes.length > Habit.maxNotesLength
+              ? trimmedNotes.substring(0, Habit.maxNotesLength)
+              : trimmedNotes);
+    final safeStart = DaySchedulePlanner.sanitizeStartMinutes(
+      scheduledStartMinutes,
+    );
+    final safeReminder = safeStart != null && reminderEnabled;
     final habit = Habit(
       id: Habit.generateId(name: safeName),
       name: safeName,
       emoji: emoji,
       colorHex: colorHex,
+      notes: safeNotes,
+      estimatedMinutes: TaskEstimate.sanitize(estimatedMinutes),
+      scheduledStartMinutes: safeStart,
+      reminderEnabled: safeReminder,
       sortOrder: nextSortOrder,
       createdAt: DateTime.now(),
     );
@@ -594,6 +690,15 @@ class HabitsCubit extends Cubit<HabitsState> {
         isUpdate: false,
         appendHabitOrder: updatedOrder,
       );
+      if (safeStart != null && safeReminder && _allowHabitReminders) {
+        _scheduledHabitNotificationIds.add(habit.id);
+        await _notifications.scheduleHabitReminder(
+          habitId: habit.id,
+          habitName: habit.name,
+          emoji: habit.emoji,
+          startMinutes: safeStart,
+        );
+      }
       emit(state.copyWith(action: state.action.toSuccess()));
     } on Fault catch (f) {
       emit(state.copyWith(action: state.action.toFailed(fault: f)));
@@ -612,8 +717,44 @@ class HabitsCubit extends Cubit<HabitsState> {
     if (_currentUid == null) return;
     emit(state.copyWith(action: state.action.toLoading()));
 
+    final trimmedNotes = habit.notes?.trim();
+    final safeNotes = (trimmedNotes == null || trimmedNotes.isEmpty)
+        ? null
+        : (trimmedNotes.length > Habit.maxNotesLength
+              ? trimmedNotes.substring(0, Habit.maxNotesLength)
+              : trimmedNotes);
+    final safeStart = DaySchedulePlanner.sanitizeStartMinutes(
+      habit.scheduledStartMinutes,
+    );
+    final safeReminder = safeStart != null && habit.reminderEnabled;
+    final normalizedHabit = habit.copyWith(
+      notes: safeNotes,
+      estimatedMinutes: TaskEstimate.sanitize(habit.estimatedMinutes),
+      scheduledStartMinutes: safeStart,
+      reminderEnabled: safeReminder,
+    );
+
     try {
-      await _repo.upsertHabit(_currentUid!, habit.toJson(), isUpdate: true);
+      await _repo.upsertHabit(
+        _currentUid!,
+        normalizedHabit.toJson(),
+        isUpdate: true,
+      );
+      if (!normalizedHabit.isArchived &&
+          safeStart != null &&
+          safeReminder &&
+          _allowHabitReminders) {
+        _scheduledHabitNotificationIds.add(normalizedHabit.id);
+        await _notifications.scheduleHabitReminder(
+          habitId: normalizedHabit.id,
+          habitName: normalizedHabit.name,
+          emoji: normalizedHabit.emoji,
+          startMinutes: safeStart,
+        );
+      } else {
+        _scheduledHabitNotificationIds.remove(normalizedHabit.id);
+        await _notifications.cancelHabitReminder(normalizedHabit.id);
+      }
       emit(state.copyWith(action: state.action.toSuccess()));
     } on Fault catch (f) {
       emit(state.copyWith(action: state.action.toFailed(fault: f)));
@@ -628,12 +769,46 @@ class HabitsCubit extends Cubit<HabitsState> {
     }
   }
 
+  Future<void> scheduleHabit(
+    Habit habit, {
+    required int startMinutes,
+    int? estimatedMinutes,
+    bool clearEstimatedMinutes = false,
+    required bool reminderEnabled,
+  }) async {
+    final safeStart = DaySchedulePlanner.sanitizeStartMinutes(startMinutes);
+    if (safeStart == null) return;
+    final nextEstimate = clearEstimatedMinutes
+        ? null
+        : (estimatedMinutes != null
+              ? TaskEstimate.sanitize(estimatedMinutes)
+              : habit.estimatedMinutes);
+    await updateHabit(
+      habit.copyWith(
+        scheduledStartMinutes: safeStart,
+        estimatedMinutes: nextEstimate,
+        reminderEnabled: reminderEnabled,
+      ),
+    );
+  }
+
+  Future<void> clearHabitSchedule(Habit habit) async {
+    await updateHabit(
+      habit.copyWith(
+        scheduledStartMinutes: null,
+        reminderEnabled: false,
+      ),
+    );
+  }
+
   Future<void> deleteHabit(Habit habit) async {
     if (_currentUid == null) return;
     emit(state.copyWith(action: state.action.toLoading()));
 
     try {
       await _repo.deleteHabit(_currentUid!, habit.id);
+      _scheduledHabitNotificationIds.remove(habit.id);
+      await _notifications.cancelHabitReminder(habit.id);
       emit(state.copyWith(action: state.action.toSuccess()));
     } on Fault catch (f) {
       emit(state.copyWith(action: state.action.toFailed(fault: f)));

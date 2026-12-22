@@ -324,7 +324,21 @@ void main() {
           settings: settings,
         );
 
+        final verticalScrollable = find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+
         expect(find.text('Mark done today'), findsOneWidget);
+
+        await tester.scrollUntilVisible(
+          find.text('THIS WEEK'),
+          120,
+          scrollable: verticalScrollable,
+        );
+        await tester.pump();
 
         final thisWeekColumn = find
             .ancestor(
@@ -345,12 +359,26 @@ void main() {
           findsNothing,
         );
 
+        await tester.scrollUntilVisible(
+          find.text('Mark done today'),
+          -120,
+          scrollable: verticalScrollable,
+        );
+        await tester.pump();
+
         await tester.tap(find.text('Mark done today'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 
         expect(find.text('✓ Done today'), findsOneWidget);
         expect(habitsRepo.recordedKeys, [DaySettings.dayKey(today)]);
+
+        await tester.scrollUntilVisible(
+          find.text('THIS WEEK'),
+          120,
+          scrollable: verticalScrollable,
+        );
+        await tester.pump();
 
         expect(
           find.descendant(of: weekRow, matching: find.byIcon(Icons.check)),
@@ -371,9 +399,6 @@ void main() {
           findsNothing,
         );
 
-        final verticalScrollable = find.byWidgetPredicate(
-          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-        );
         await tester.scrollUntilVisible(
           find.byType(MonthHeatmap),
           200,
@@ -439,6 +464,19 @@ void main() {
           settings: settings,
         );
 
+        final verticalScrollable = find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        await tester.scrollUntilVisible(
+          find.text('THIS WEEK'),
+          120,
+          scrollable: verticalScrollable,
+        );
+        await tester.pump();
+
         final thisWeekColumn = find
             .ancestor(
               of: find.text('THIS WEEK'),
@@ -453,9 +491,6 @@ void main() {
           matching: find.byType(GestureDetector),
         );
 
-        final verticalScrollable = find.byWidgetPredicate(
-          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-        );
         await tester.scrollUntilVisible(
           daySlots.at(rowOfToday - 1),
           100,

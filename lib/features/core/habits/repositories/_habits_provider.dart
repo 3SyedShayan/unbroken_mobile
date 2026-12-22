@@ -99,6 +99,56 @@ class _HabitsProvider {
         payload.remove('lastCompletedDayKey');
       }
 
+      final rawNotes = (payload['notes'] as String?)?.trim();
+      if (rawNotes == null || rawNotes.isEmpty) {
+        if (isUpdate) {
+          payload['notes'] = FieldValue.delete();
+        } else {
+          payload.remove('notes');
+        }
+      } else {
+        payload['notes'] =
+            rawNotes.length > 5000 ? rawNotes.substring(0, 5000) : rawNotes;
+      }
+
+      final estimatedMinutes = TaskEstimate.parseDynamic(
+        payload['estimatedMinutes'],
+      );
+      if (estimatedMinutes == null) {
+        if (isUpdate) {
+          payload['estimatedMinutes'] = FieldValue.delete();
+        } else {
+          payload.remove('estimatedMinutes');
+        }
+      } else {
+        payload['estimatedMinutes'] = estimatedMinutes;
+      }
+
+      final scheduledStartMinutes = DaySchedulePlanner.parseStartMinutes(
+        payload['scheduledStartMinutes'],
+      );
+      if (scheduledStartMinutes == null) {
+        if (isUpdate) {
+          payload['scheduledStartMinutes'] = FieldValue.delete();
+        } else {
+          payload.remove('scheduledStartMinutes');
+        }
+      } else {
+        payload['scheduledStartMinutes'] = scheduledStartMinutes;
+      }
+
+      final reminderEnabled =
+          scheduledStartMinutes != null && payload['reminderEnabled'] == true;
+      if (!reminderEnabled) {
+        if (isUpdate) {
+          payload['reminderEnabled'] = FieldValue.delete();
+        } else {
+          payload.remove('reminderEnabled');
+        }
+      } else {
+        payload['reminderEnabled'] = true;
+      }
+
       if (isUpdate) {
         payload.remove('id');
         payload.remove('createdAt');

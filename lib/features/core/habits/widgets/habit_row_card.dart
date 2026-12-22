@@ -6,6 +6,7 @@ import 'package:unbroken_mobile/features/core/habits/models/streak_stats.dart';
 import 'package:unbroken_mobile/features/core/habits/widgets/coach_mark.dart';
 import 'package:unbroken_mobile/features/core/habits/widgets/flame_check_button.dart';
 import 'package:unbroken_mobile/features/core/habits/widgets/mini_grid.dart';
+import 'package:unbroken_mobile/features/core/tasks/domain/day_schedule_planner.dart';
 
 class HabitRowCard extends StatefulWidget {
   final Habit habit;
@@ -15,6 +16,8 @@ class HabitRowCard extends StatefulWidget {
   final List<bool> recentDays;
   final bool showCoachMark;
   final bool isAtRisk;
+  final UpNextBlock? upNext;
+  final DateTime? now;
   final VoidCallback onTap;
   final VoidCallback onToggle;
 
@@ -27,6 +30,8 @@ class HabitRowCard extends StatefulWidget {
     required this.recentDays,
     this.showCoachMark = false,
     this.isAtRisk = false,
+    this.upNext,
+    this.now,
     required this.onTap,
     required this.onToggle,
   });
@@ -70,10 +75,15 @@ class _HabitRowCardState extends State<HabitRowCard> {
                 border: Border.all(
                   color: widget.isDone
                       ? AppTheme.c.border.withValues(alpha: 0.6)
-                      : (widget.isAtRisk && !widget.isReadOnly
-                            ? AppTheme.c.warning.withValues(alpha: 0.55)
-                            : AppTheme.c.border),
-                  width: widget.isAtRisk && !widget.isDone && !widget.isReadOnly
+                      : (widget.upNext != null && !widget.isReadOnly
+                            ? widget.habit.color.withValues(alpha: 0.45)
+                            : (widget.isAtRisk && !widget.isReadOnly
+                                  ? AppTheme.c.warning.withValues(alpha: 0.55)
+                                  : AppTheme.c.border)),
+                  width:
+                      !widget.isDone &&
+                          !widget.isReadOnly &&
+                          (widget.upNext != null || widget.isAtRisk)
                       ? 1.3
                       : 1,
                 ),
@@ -164,6 +174,20 @@ class _HabitRowCardState extends State<HabitRowCard> {
                                 ),
                               ),
                             ),
+                            if (widget.habit.isScheduled) ...[
+                              Space.x.t08,
+                              Flexible(
+                                child: _ScheduledTimeTag(
+                                  startMinutes:
+                                      widget.habit.scheduledStartMinutes!,
+                                  color: widget.habit.color,
+                                  isDone: widget.isDone,
+                                  upNext:
+                                      !widget.isReadOnly ? widget.upNext : null,
+                                  now: widget.now,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ],
@@ -187,6 +211,66 @@ class _HabitRowCardState extends State<HabitRowCard> {
             top: -34,
             child: IgnorePointer(child: CoachMark(text: 'Tap to log today 🔥')),
           ),
+      ],
+    );
+  }
+}
+
+class _ScheduledTimeTag extends StatelessWidget {
+  final int startMinutes;
+  final Color color;
+  final bool isDone;
+  final UpNextBlock? upNext;
+  final DateTime? now;
+
+  const _ScheduledTimeTag({
+    required this.startMinutes,
+    required this.color,
+    required this.isDone,
+    this.upNext,
+    this.now,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final activeUpNext = !isDone ? upNext : null;
+    final tone = isDone ? AppTheme.c.subText : color;
+    if (activeUpNext != null) {
+      final label = activeUpNext.isCurrent
+          ? 'Now · ends ${DaySchedulePlanner.formatDateTimeClock(activeUpNext.endAt)}'
+          : 'Up next · ${DaySchedulePlanner.formatTimeOfDay(startMinutes)} (${DaySchedulePlanner.formatUntilStart(activeUpNext.startAt, now ?? DateTime.now())})';
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: tone),
+          ),
+          Space.x.t04,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.l1b.cl(tone).copyWith(fontSize: 10),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.schedule_rounded, size: 11, color: tone),
+        Space.xf(3),
+        Text(
+          DaySchedulePlanner.formatTimeOfDay(startMinutes),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppText.l1b.cl(tone).copyWith(fontSize: 10),
+        ),
       ],
     );
   }
