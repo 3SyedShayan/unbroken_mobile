@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$FocusItem {
 
- String get id; String get text; bool get done;
+ String get id; String get text; bool get done; int? get estimatedMinutes; String? get sourceTaskId;
 /// Create a copy of FocusItem
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $FocusItemCopyWith<FocusItem> get copyWith => _$FocusItemCopyWithImpl<FocusItem>
 @override
 bool operator ==(Object other) {
   final _this = this as FocusItem;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FocusItem&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.done, _this.done) || other.done == _this.done));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FocusItem&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.done, _this.done) || other.done == _this.done)&&(identical(other.estimatedMinutes, _this.estimatedMinutes) || other.estimatedMinutes == _this.estimatedMinutes)&&(identical(other.sourceTaskId, _this.sourceTaskId) || other.sourceTaskId == _this.sourceTaskId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as FocusItem;
-  return Object.hash(runtimeType,_this.id,_this.text,_this.done);
+  return Object.hash(runtimeType,_this.id,_this.text,_this.done,_this.estimatedMinutes,_this.sourceTaskId);
 }
 
 @override
 String toString() {
   final _this = this as FocusItem;
-  return 'FocusItem(id: ${_this.id}, text: ${_this.text}, done: ${_this.done})';
+  return 'FocusItem(id: ${_this.id}, text: ${_this.text}, done: ${_this.done}, estimatedMinutes: ${_this.estimatedMinutes}, sourceTaskId: ${_this.sourceTaskId})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $FocusItemCopyWith<$Res>  {
   factory $FocusItemCopyWith(FocusItem value, $Res Function(FocusItem) _then) = _$FocusItemCopyWithImpl;
 @useResult
 $Res call({
- String id, String text, bool done
+ String id, String text, bool done, int? estimatedMinutes, String? sourceTaskId
 });
 
 
@@ -71,12 +71,14 @@ class _$FocusItemCopyWithImpl<$Res>
 
 /// Create a copy of FocusItem
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? text = null,Object? done = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? text = null,Object? done = null,Object? estimatedMinutes = freezed,Object? sourceTaskId = freezed,}) {
   return _then(FocusItem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,estimatedMinutes: freezed == estimatedMinutes ? _self.estimatedMinutes : estimatedMinutes // ignore: cast_nullable_to_non_nullable
+as int?,sourceTaskId: freezed == sourceTaskId ? _self.sourceTaskId : sourceTaskId // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -161,10 +163,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String text,  bool done)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String text,  bool done,  int? estimatedMinutes,  String? sourceTaskId)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _FocusItem() when $default != null:
-return $default(_that.id,_that.text,_that.done);case _:
+return $default(_that.id,_that.text,_that.done,_that.estimatedMinutes,_that.sourceTaskId);case _:
   return orElse();
 
 }
@@ -182,10 +184,10 @@ return $default(_that.id,_that.text,_that.done);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String text,  bool done)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String text,  bool done,  int? estimatedMinutes,  String? sourceTaskId)  $default,) {final _that = this;
 switch (_that) {
 case _FocusItem():
-return $default(_that.id,_that.text,_that.done);case _:
+return $default(_that.id,_that.text,_that.done,_that.estimatedMinutes,_that.sourceTaskId);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -202,10 +204,10 @@ return $default(_that.id,_that.text,_that.done);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String text,  bool done)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String text,  bool done,  int? estimatedMinutes,  String? sourceTaskId)?  $default,) {final _that = this;
 switch (_that) {
 case _FocusItem() when $default != null:
-return $default(_that.id,_that.text,_that.done);case _:
+return $default(_that.id,_that.text,_that.done,_that.estimatedMinutes,_that.sourceTaskId);case _:
   return null;
 
 }
@@ -217,12 +219,14 @@ return $default(_that.id,_that.text,_that.done);case _:
 @JsonSerializable()
 
 class _FocusItem implements FocusItem {
-  const _FocusItem({required this.id, this.text = '', this.done = false});
+  const _FocusItem({required this.id, this.text = '', this.done = false, this.estimatedMinutes, this.sourceTaskId});
   factory _FocusItem.fromJson(Map<String, dynamic> json) => _$FocusItemFromJson(json);
 
 @override final  String id;
 @override@JsonKey() final  String text;
 @override@JsonKey() final  bool done;
+@override final  int? estimatedMinutes;
+@override final  String? sourceTaskId;
 
 /// Create a copy of FocusItem
 /// with the given fields replaced by the non-null parameter values.
@@ -237,18 +241,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _FocusItem&&(identical(other.id, id) || other.id == id)&&(identical(other.text, text) || other.text == text)&&(identical(other.done, done) || other.done == done));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _FocusItem&&(identical(other.id, id) || other.id == id)&&(identical(other.text, text) || other.text == text)&&(identical(other.done, done) || other.done == done)&&(identical(other.estimatedMinutes, estimatedMinutes) || other.estimatedMinutes == estimatedMinutes)&&(identical(other.sourceTaskId, sourceTaskId) || other.sourceTaskId == sourceTaskId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,text,done);
+    return Object.hash(runtimeType,id,text,done,estimatedMinutes,sourceTaskId);
 }
 
 @override
 String toString() {
-    return 'FocusItem(id: $id, text: $text, done: $done)';
+    return 'FocusItem(id: $id, text: $text, done: $done, estimatedMinutes: $estimatedMinutes, sourceTaskId: $sourceTaskId)';
 }
 
 
@@ -259,7 +263,7 @@ abstract mixin class _$FocusItemCopyWith<$Res> implements $FocusItemCopyWith<$Re
   factory _$FocusItemCopyWith(_FocusItem value, $Res Function(_FocusItem) _then) = __$FocusItemCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String text, bool done
+ String id, String text, bool done, int? estimatedMinutes, String? sourceTaskId
 });
 
 
@@ -276,12 +280,14 @@ class __$FocusItemCopyWithImpl<$Res>
 
 /// Create a copy of FocusItem
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? text = null,Object? done = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? text = null,Object? done = null,Object? estimatedMinutes = freezed,Object? sourceTaskId = freezed,}) {
   return _then(_FocusItem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,estimatedMinutes: freezed == estimatedMinutes ? _self.estimatedMinutes : estimatedMinutes // ignore: cast_nullable_to_non_nullable
+as int?,sourceTaskId: freezed == sourceTaskId ? _self.sourceTaskId : sourceTaskId // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

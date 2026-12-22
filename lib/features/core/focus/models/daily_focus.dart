@@ -21,11 +21,19 @@ abstract class DailyFocus with _$DailyFocus {
     final sortedKeys = slots.keys.toList()
       ..sort((a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0));
     final list = <FocusItem>[];
+    final seenIds = <String>{};
+    final seenSourceIds = <String>{};
     for (final key in sortedKeys) {
       final item = slots[key];
-      if (item != null && item.text.trim().isNotEmpty) {
-        list.add(item);
+      if (item == null || item.text.trim().isEmpty) continue;
+      if (item.id.isNotEmpty && !seenIds.add(item.id)) continue;
+      final sourceId = item.sourceTaskId?.trim();
+      if (sourceId != null &&
+          sourceId.isNotEmpty &&
+          !seenSourceIds.add(sourceId)) {
+        continue;
       }
+      list.add(item);
     }
     return list;
   }

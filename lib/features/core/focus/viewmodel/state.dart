@@ -38,9 +38,36 @@ class FocusState extends Equatable {
   StreakStats streakStats({
     required DateTime asOf,
     required DaySettings settings,
+    String? liveDayKey,
+    List<UpcomingTask>? liveDayTasks,
   }) {
+    var effectiveList = focusList;
+    if (liveDayKey != null && liveDayTasks != null) {
+      final valid = liveDayTasks
+          .where((t) => t.title.trim().isNotEmpty)
+          .toList(growable: false);
+      final overlaid = focusList
+          .where((f) => f.logicalDayKey != liveDayKey)
+          .toList();
+      if (valid.isNotEmpty) {
+        final slots = <String, FocusItem>{};
+        for (var i = 0; i < valid.length; i++) {
+          final t = valid[i];
+          slots[i.toString()] = FocusItem(
+            id: t.id,
+            text: t.title.trim(),
+            done: t.isCompleted,
+            estimatedMinutes: TaskEstimate.sanitize(t.estimatedMinutes),
+            sourceTaskId: t.id,
+          );
+        }
+        overlaid.add(DailyFocus(logicalDayKey: liveDayKey, slots: slots));
+      }
+      effectiveList = overlaid;
+    }
+
     return FocusStreakCalculator.stats(
-      focusList: focusList,
+      focusList: effectiveList,
       asOf: asOf,
       settings: settings,
     );
@@ -65,4 +92,3 @@ class FocusState extends Equatable {
   @override
   List<Object?> get props => [focusList, fetch, action];
 }
-

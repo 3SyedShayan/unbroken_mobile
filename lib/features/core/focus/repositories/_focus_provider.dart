@@ -88,10 +88,21 @@ class _FocusProvider {
           if (value is Map) {
             final slotId = (value['id'] as String? ?? 's$key');
             final slotText = (value['text'] as String? ?? '');
+            final estimatedMinutes = TaskEstimate.parseDynamic(
+              value['estimatedMinutes'],
+            );
+            final rawSourceId = (value['sourceTaskId'] as String?)?.trim();
+            final sourceTaskId = (rawSourceId == null || rawSourceId.isEmpty)
+                ? null
+                : (rawSourceId.length > 64
+                    ? rawSourceId.substring(0, 64)
+                    : rawSourceId);
             sanitizedSlots[key.toString()] = {
               'id': slotId.length > 64 ? slotId.substring(0, 64) : slotId,
               'text': slotText.length > 300 ? slotText.substring(0, 300) : slotText,
               'done': value['done'] as bool? ?? false,
+              'estimatedMinutes': ?estimatedMinutes,
+              'sourceTaskId': ?sourceTaskId,
             };
           }
         });

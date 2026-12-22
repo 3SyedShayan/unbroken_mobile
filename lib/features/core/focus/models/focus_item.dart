@@ -9,6 +9,8 @@ abstract class FocusItem with _$FocusItem {
     required String id,
     @Default('') String text,
     @Default(false) bool done,
+    int? estimatedMinutes,
+    String? sourceTaskId,
   }) = _FocusItem;
 
   factory FocusItem.fromJson(Map<String, dynamic> json) =>

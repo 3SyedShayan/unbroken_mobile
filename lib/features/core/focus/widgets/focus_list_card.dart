@@ -1,12 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:unbroken_mobile/configs/configs.dart';
-import 'package:unbroken_mobile/features/core/focus/models/focus_item.dart';
+import 'package:unbroken_mobile/features/core/focus/domain/task_estimate.dart';
 import 'package:unbroken_mobile/features/core/focus/viewmodel/cubit.dart';
+import 'package:unbroken_mobile/features/core/focus/widgets/task_estimate_badge.dart';
+import 'package:unbroken_mobile/features/core/focus/widgets/task_estimate_sheet.dart';
+import 'package:unbroken_mobile/features/core/goals/domain/goal_progress_calculator.dart';
+import 'package:unbroken_mobile/features/core/goals/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/core/habits/domain/streak_calculator.dart';
+import 'package:unbroken_mobile/features/core/tasks/domain/day_schedule_planner.dart';
+import 'package:unbroken_mobile/features/core/tasks/domain/task_category.dart';
+import 'package:unbroken_mobile/features/core/tasks/domain/upcoming_task_grouper.dart';
+import 'package:unbroken_mobile/features/core/tasks/models/upcoming_task.dart';
+import 'package:unbroken_mobile/features/core/tasks/viewmodel/cubit.dart';
+import 'package:unbroken_mobile/features/core/tasks/widgets/task_detail_sheet.dart';
+import 'package:unbroken_mobile/features/core/tasks/widgets/task_schedule_sheet.dart';
 import 'package:unbroken_mobile/features/support/settings/models/day_settings.dart';
 import 'package:unbroken_mobile/shared/widgets/animations/animated_checkmark.dart';
+import 'package:unbroken_mobile/shared/widgets/animations/animated_reorder_list.dart';
 import 'package:unbroken_mobile/shared/widgets/animations/animated_text.dart';
 
 part '_focus_controls.dart';
@@ -17,18 +32,36 @@ class FocusListCard extends StatefulWidget {
   final DateTime today;
   final DateTime now;
   final DaySettings settings;
-  final bool showPullFromGoals;
-  final VoidCallback? onPullFromGoals;
-  final void Function(FocusItem item, int index)? onTaskDeleted;
+  final UpNextBlock? upNext;
+  final bool showPullTasks;
+  final int unpushedDueCount;
+  final List<UpcomingTask> upcomingTasks;
+  final VoidCallback? onPullTasks;
+  final ValueChanged<UpcomingTask>? onPickUpcomingTask;
+  final ValueChanged<UpcomingTask>? onSendTaskToTasks;
+  final ValueChanged<UpcomingTask>? onTaskDeleted;
+  final String? activeTaskId;
+  final ValueChanged<UpcomingTask>? onStartDoing;
+  final VoidCallback? onTapActiveTask;
+  final VoidCallback? onOpenDayPlan;
 
   const FocusListCard({
     super.key,
     required this.today,
     required this.now,
     required this.settings,
-    this.showPullFromGoals = false,
-    this.onPullFromGoals,
+    this.upNext,
+    this.showPullTasks = false,
+    this.unpushedDueCount = 0,
+    this.upcomingTasks = const [],
+    this.onPullTasks,
+    this.onPickUpcomingTask,
+    this.onSendTaskToTasks,
     this.onTaskDeleted,
+    this.activeTaskId,
+    this.onStartDoing,
+    this.onTapActiveTask,
+    this.onOpenDayPlan,
   });
 
   @override
@@ -37,16 +70,15 @@ class FocusListCard extends StatefulWidget {
 
 class _FocusListCardState extends State<FocusListCard> {
   final _addController = TextEditingController();
-  bool _isExpanded = false;
+  bool _showCompleted = false;
+  int? _draftEstimatedMinutes;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      FocusCubit.c(
-        context,
-      ).applyRolloverIfEnabled(asOf: widget.now, settings: widget.settings);
+      _triggerRollover();
     });
   }
 
@@ -54,10 +86,27 @@ class _FocusListCardState extends State<FocusListCard> {
   void didUpdateWidget(FocusListCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.today != widget.today || oldWidget.now != widget.now) {
-      FocusCubit.c(
-        context,
-      ).applyRolloverIfEnabled(asOf: widget.now, settings: widget.settings);
+      _triggerRollover();
     }
+  }
+
+  void _triggerRollover() {
+    final tasksCubit = TasksCubit.maybeOf(context);
+    if (tasksCubit == null) return;
+    final focusCubit = FocusCubit.maybeOf(context);
+    unawaited(
+      tasksCubit.applyDailyRollover(
+        asOf: widget.now,
+        settings: widget.settings,
+        onSnapshotDayBeforeRollover: focusCubit == null
+            ? null
+            : (fromDayKey, dayTasks) => focusCubit.syncDerivedDay(
+                  dayKey: fromDayKey,
+                  tasks: dayTasks,
+                  onlyIfMissing: true,
+                ),
+      ),
+    );
   }
 
   @override
@@ -70,50 +119,68 @@ class _FocusListCardState extends State<FocusListCard> {
   Widget build(BuildContext context) {
     App.init(context);
     final dayKey = widget.settings.activeDayKey(widget.now);
+    final naturalToday = widget.settings.logicalDay(widget.now);
     final isPlanningTomorrow = widget.settings.isDayEndedEarly(widget.now);
+    final focusState =
+        FocusCubit.maybeOf(context, true)?.state ?? FocusState.def();
+    final goalsState = GoalsCubit.maybeOf(context, true)?.state;
 
-    return BlocBuilder<FocusCubit, FocusState>(
-      builder: (context, state) {
-        final focus = state.focusForDay(dayKey);
-        final items = focus.itemsList;
-        final streakStats = state.streakStats(
+    return BlocBuilder<TasksCubit, TasksState>(
+      builder: (context, tasksState) {
+        final items = tasksState.tasksForDay(
+          dayKey,
+          dayEndHour: widget.settings.dayEndHour,
+        );
+        final activeTaskIds = items.map((t) => t.id).toSet();
+        final scheduledCount = items
+            .where(
+              (it) =>
+                  it.title.trim().isNotEmpty &&
+                  DaySchedulePlanner.sanitizeStartMinutes(
+                        it.scheduledStartMinutes,
+                      ) !=
+                      null,
+            )
+            .length;
+        final streakStats = focusState.streakStats(
           asOf: widget.now,
           settings: widget.settings,
+          liveDayKey: dayKey,
+          liveDayTasks: items,
         );
 
-        final filled = items.where((it) => it.text.trim().isNotEmpty).length;
+        final filled = items.where((it) => it.title.trim().isNotEmpty).length;
         final done = items
-            .where((it) => it.done && it.text.trim().isNotEmpty)
+            .where((it) => it.isCompleted && it.title.trim().isNotEmpty)
             .length;
         final cleared = filled > 0 && done == filled;
 
-        final String statusLine;
+        final String? statusLine;
         if (isPlanningTomorrow) {
           if (filled == 0) {
-            statusLine = 'plan your tasks for tomorrow';
+            statusLine = 'Plan your tasks for tomorrow';
           } else if (cleared) {
-            statusLine = 'all done for tomorrow';
-          } else if (done == 0) {
-            statusLine =
-                '$filled ${filled == 1 ? 'task' : 'tasks'} planned for tomorrow';
+            statusLine = 'All done for tomorrow';
           } else {
-            statusLine = '$done of $filled done';
+            statusLine = null;
           }
         } else {
-          statusLine = filled == 0
-              ? 'add your tasks for today'
-              : (cleared
-                    ? (StreakCalculator.shouldShowStreakFlame(streakStats.current)
-                          ? 'all done — ${streakStats.current} days in a row 🔥'
-                          : 'all done for today')
-                    : '$done of $filled done today');
+          if (cleared) {
+            statusLine =
+                StreakCalculator.shouldShowStreakFlame(streakStats.current)
+                    ? 'all done — ${streakStats.current} days in a row 🔥'
+                    : 'all done for today';
+          } else {
+            statusLine = null;
+          }
         }
 
-        final coreItems = items.take(3).toList();
-        final overflowItems = items.length > 3
-            ? items.sublist(3)
-            : <FocusItem>[];
-        final isAtMax = items.length >= FocusCubit.maxTasks;
+        final incompleteItems = items
+            .where((it) => !it.isCompleted)
+            .toList(growable: false);
+        final completedItems = items
+            .where((it) => it.isCompleted)
+            .toList(growable: false);
 
         return Container(
           padding: Space.a.t16,
@@ -129,54 +196,44 @@ class _FocusListCardState extends State<FocusListCard> {
               _FocusHeader(
                 streak: streakStats.current,
                 cleared: cleared,
+                isPlanningTomorrow: isPlanningTomorrow,
                 statusLine: statusLine,
                 done: done,
                 total: filled,
-                showPullFromGoals: widget.showPullFromGoals && !isAtMax,
-                onPullFromGoals: widget.onPullFromGoals,
+                scheduledCount: scheduledCount,
+                onOpenDayPlan: widget.onOpenDayPlan,
+                showPullTasks: widget.showPullTasks,
+                unpushedDueCount: widget.unpushedDueCount,
+                onPullTasks: widget.onPullTasks,
               ),
-              Space.y.t12,
-              for (var i = 0; i < coreItems.length; i++) ...[
-                _FocusRow(
-                  key: ValueKey(coreItems[i].id),
-                  index: i,
-                  item: coreItems[i],
-                  placeholder: _placeholderForIndex(i),
-                  onToggle: () => FocusCubit.c(context).toggleSlot(
-                    index: i,
-                    asOf: widget.now,
-                    settings: widget.settings,
-                  ),
-                  onTextChanged: (text, pruneEmpty) =>
-                      FocusCubit.c(context).updateSlotText(
-                        index: i,
-                        text: text,
-                        asOf: widget.now,
-                        settings: widget.settings,
-                        pruneEmpty: pruneEmpty,
-                      ),
-                  onCommit: () => FocusCubit.c(context).flushPendingCommits(),
-                  onDelete: () {
-                    final removed = coreItems[i];
-                    FocusCubit.c(context).deleteSlot(
-                      index: i,
-                      asOf: widget.now,
-                      settings: widget.settings,
-                    );
-                    widget.onTaskDeleted?.call(removed, i);
-                  },
+              if (incompleteItems.isNotEmpty) ...[
+                Space.y.t12,
+                _FocusRowGroup(
+                  items: incompleteItems,
+                  dayTasks: items,
+                  allTasks: tasksState.tasks,
+                  availableCategories: tasksState.availableCategories,
+                  goalsState: goalsState,
+                  upNext: widget.upNext,
+                  dayKey: dayKey,
+                  naturalToday: naturalToday,
+                  now: widget.now,
+                  settings: widget.settings,
+                  isPlanningTomorrow: isPlanningTomorrow,
+                  activeTaskId: widget.activeTaskId,
+                  onStartDoing: widget.onStartDoing,
+                  onTapActiveTask: widget.onTapActiveTask,
+                  onSendTaskToTasks: widget.onSendTaskToTasks,
+                  onTaskDeleted: widget.onTaskDeleted,
                 ),
-                if (i < coreItems.length - 1 || overflowItems.isNotEmpty)
-                  Space.y.t08,
               ],
-              if (overflowItems.isNotEmpty) ...[
-                _OverflowToggle(
-                  isExpanded: _isExpanded,
-                  overflowCount: overflowItems.length,
-                  completedCount: overflowItems
-                      .where((it) => it.done && it.text.trim().isNotEmpty)
-                      .length,
-                  onTap: () => setState(() => _isExpanded = !_isExpanded),
+              if (completedItems.isNotEmpty) ...[
+                Space.y.t08,
+                _CompletedTasksToggle(
+                  isExpanded: _showCompleted,
+                  count: completedItems.length,
+                  onTap: () =>
+                      setState(() => _showCompleted = !_showCompleted),
                 ),
                 AnimatedCrossFade(
                   firstChild: const SizedBox(width: double.infinity, height: 0),
@@ -184,43 +241,28 @@ class _FocusListCardState extends State<FocusListCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Space.y.t08,
-                      for (var i = 0; i < overflowItems.length; i++) ...[
-                        _FocusRow(
-                          key: ValueKey(overflowItems[i].id),
-                          index: i + 3,
-                          item: overflowItems[i],
-                          placeholder: _placeholderForIndex(i + 3),
-                          onToggle: () => FocusCubit.c(context).toggleSlot(
-                            index: i + 3,
-                            asOf: widget.now,
-                            settings: widget.settings,
-                          ),
-                          onTextChanged: (text, pruneEmpty) =>
-                              FocusCubit.c(context).updateSlotText(
-                                index: i + 3,
-                                text: text,
-                                asOf: widget.now,
-                                settings: widget.settings,
-                                pruneEmpty: pruneEmpty,
-                              ),
-                          onCommit: () =>
-                              FocusCubit.c(context).flushPendingCommits(),
-                          onDelete: () {
-                            final removed = overflowItems[i];
-                            FocusCubit.c(context).deleteSlot(
-                              index: i + 3,
-                              asOf: widget.now,
-                              settings: widget.settings,
-                            );
-                            widget.onTaskDeleted?.call(removed, i + 3);
-                          },
-                        ),
-                        if (i < overflowItems.length - 1) Space.y.t08,
-                      ],
+                      Space.y.t04,
+                      _FocusRowGroup(
+                        items: completedItems,
+                        dayTasks: items,
+                        allTasks: tasksState.tasks,
+                        availableCategories: tasksState.availableCategories,
+                        goalsState: goalsState,
+                        upNext: null,
+                        dayKey: dayKey,
+                        naturalToday: naturalToday,
+                        now: widget.now,
+                        settings: widget.settings,
+                        isPlanningTomorrow: isPlanningTomorrow,
+                        activeTaskId: widget.activeTaskId,
+                        onStartDoing: widget.onStartDoing,
+                        onTapActiveTask: widget.onTapActiveTask,
+                        onSendTaskToTasks: widget.onSendTaskToTasks,
+                        onTaskDeleted: widget.onTaskDeleted,
+                      ),
                     ],
                   ),
-                  crossFadeState: _isExpanded
+                  crossFadeState: _showCompleted
                       ? CrossFadeState.showSecond
                       : CrossFadeState.showFirst,
                   duration: AppProps.medium,
@@ -228,25 +270,41 @@ class _FocusListCardState extends State<FocusListCard> {
                 ),
               ],
               Space.y.t08,
-              AnimatedSwitcher(
-                duration: AppProps.medium,
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                child: isAtMax
-                    ? const _MaxTasksReachedRow(key: ValueKey('max_reached'))
-                    : _AddTaskRow(
-                        key: const ValueKey('add_task_row'),
-                        controller: _addController,
-                        onSubmitted: (text) {
-                          FocusCubit.c(context).addTask(
-                            text: text,
-                            asOf: widget.now,
-                            settings: widget.settings,
-                          );
-                          _addController.clear();
-                          setState(() => _isExpanded = true);
-                        },
-                      ),
+              _AddTaskRow(
+                key: const ValueKey('add_task_row'),
+                controller: _addController,
+                today: naturalToday,
+                activeDayKey: dayKey,
+                upcomingTasks: widget.upcomingTasks,
+                activeTaskIds: activeTaskIds,
+                estimatedMinutes: _draftEstimatedMinutes,
+                onPickEstimate: () => showTaskEstimateSheet(
+                  context,
+                  initialMinutes: _draftEstimatedMinutes,
+                  onSelected: (minutes) {
+                    if (mounted) {
+                      setState(() => _draftEstimatedMinutes = minutes);
+                    }
+                  },
+                ),
+                onPickUpcomingTask: (task) {
+                  if (widget.onPickUpcomingTask != null) {
+                    widget.onPickUpcomingTask!(task);
+                  } else {
+                    TasksCubit.c(context).moveToDay(task, dayKey);
+                  }
+                  _addController.clear();
+                  setState(() => _draftEstimatedMinutes = null);
+                },
+                onSubmitted: (text) {
+                  TasksCubit.c(context).addTask(
+                    title: text,
+                    scheduledDateKey: dayKey,
+                    estimatedMinutes: _draftEstimatedMinutes,
+                  );
+                  _addController.clear();
+                  setState(() => _draftEstimatedMinutes = null);
+                },
               ),
             ],
           ),
@@ -254,13 +312,206 @@ class _FocusListCardState extends State<FocusListCard> {
       },
     );
   }
+}
 
-  String _placeholderForIndex(int index) {
-    return switch (index) {
-      0 => 'The one thing that matters most',
-      1 => 'Second most important',
-      2 => 'Third most important',
-      _ => 'Another task',
-    };
+class _FocusRowGroup extends StatelessWidget {
+  final List<UpcomingTask> items;
+  final List<UpcomingTask> dayTasks;
+  final List<UpcomingTask> allTasks;
+  final List<String> availableCategories;
+  final GoalsState? goalsState;
+  final UpNextBlock? upNext;
+  final String dayKey;
+  final DateTime naturalToday;
+  final DateTime now;
+  final DaySettings settings;
+  final bool isPlanningTomorrow;
+  final String? activeTaskId;
+  final ValueChanged<UpcomingTask>? onStartDoing;
+  final VoidCallback? onTapActiveTask;
+  final ValueChanged<UpcomingTask>? onSendTaskToTasks;
+  final ValueChanged<UpcomingTask>? onTaskDeleted;
+
+  const _FocusRowGroup({
+    required this.items,
+    required this.dayTasks,
+    required this.allTasks,
+    required this.availableCategories,
+    this.goalsState,
+    this.upNext,
+    required this.dayKey,
+    required this.naturalToday,
+    required this.now,
+    required this.settings,
+    required this.isPlanningTomorrow,
+    required this.activeTaskId,
+    required this.onStartDoing,
+    required this.onTapActiveTask,
+    this.onSendTaskToTasks,
+    required this.onTaskDeleted,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    App.init(context);
+    return AnimatedReorderList<UpcomingTask>(
+      items: items,
+      itemKey: (task) => task.id,
+      separator: Space.y.t08,
+      separatorHeight: SpaceToken.t08,
+      duration: AppProps.medium,
+      itemBuilder: (context, task, _) {
+        final goalLink = goalsState == null
+            ? null
+            : GoalProgressCalculator.resolveGoalLink(
+                sourceGoalId: task.sourceGoalId,
+                goals: goalsState!.goals,
+                customHorizons: goalsState!.customHorizons,
+                tasks: allTasks,
+              );
+        final isDoing = !isPlanningTomorrow &&
+            activeTaskId != null &&
+            activeTaskId == task.id;
+        final matchesUpNext =
+            !isPlanningTomorrow && upNext?.task?.id == task.id;
+        final isSchedulePassed = DaySchedulePlanner.isBlockPassed(
+          task: task,
+          now: now,
+          settings: settings,
+          isPlanningTomorrow: isPlanningTomorrow,
+        );
+
+        return _FocusRow(
+          key: ValueKey(task.id),
+          task: task,
+          goalLink: goalLink,
+          upNext: matchesUpNext ? upNext : null,
+          now: now,
+          isSchedulePassed: isSchedulePassed,
+          isActiveDoing: isDoing,
+          onStartDoing: !isPlanningTomorrow && onStartDoing != null
+              ? () => onStartDoing!(task)
+              : null,
+          onScheduleTap: !isPlanningTomorrow
+              ? () => _openScheduleSheet(context, task)
+              : null,
+          onTapActiveDoing: onTapActiveTask,
+          onTapRow: () => _openDetailSheet(
+            context,
+            task: task,
+            isDoing: isDoing,
+          ),
+          onToggle: () => TasksCubit.c(context).toggleTask(
+            task,
+            settings: settings,
+            activeDayKey: dayKey,
+          ),
+          onDelete: () {
+            TasksCubit.c(context).deleteTask(task.id);
+            onTaskDeleted?.call(task);
+          },
+        );
+      },
+    );
+  }
+
+  void _openScheduleSheet(BuildContext context, UpcomingTask task) {
+    final tasksCubit = TasksCubit.c(context);
+    showTaskScheduleSheet(
+      context,
+      task: task,
+      dayTasks: dayTasks,
+      dayKey: dayKey,
+      now: now,
+      settings: settings,
+      isPlanningTomorrow: isPlanningTomorrow,
+      onSave: ({
+        required int startMinutes,
+        int? estimatedMinutes,
+        required bool notifyAtStart,
+      }) =>
+          tasksCubit.scheduleTaskBlock(
+            task,
+            dayKey: dayKey,
+            startMinutes: startMinutes,
+            estimatedMinutes: estimatedMinutes,
+            clearEstimatedMinutes: estimatedMinutes == null,
+            notifyAtStart: notifyAtStart,
+            dayEndHour: settings.dayEndHour,
+          ),
+      onSaveWithShift: ({
+        required int startMinutes,
+        int? estimatedMinutes,
+        required bool notifyAtStart,
+        required List<AutoFillAssignment> shifts,
+      }) =>
+          tasksCubit.scheduleTaskBlockWithShift(
+            task: task,
+            dayKey: dayKey,
+            startMinutes: startMinutes,
+            estimatedMinutes: estimatedMinutes,
+            clearEstimatedMinutes: estimatedMinutes == null,
+            notifyAtStart: notifyAtStart,
+            dayEndHour: settings.dayEndHour,
+            shifts: shifts,
+          ),
+      onClearSchedule: () => tasksCubit.clearTaskSchedule(task),
+    );
+  }
+
+  void _openDetailSheet(
+    BuildContext context, {
+    required UpcomingTask task,
+    required bool isDoing,
+  }) {
+    final tasksCubit = TasksCubit.c(context);
+    showTaskDetailSheet(
+      context,
+      task: task,
+      today: naturalToday,
+      weekStartsMonday: settings.weekStartMonday,
+      availableCategories: availableCategories,
+      isInToday: task.scheduledDateKey == dayKey,
+      isPlanningTomorrow: isPlanningTomorrow,
+      isDoing: isDoing,
+      onSave: ({
+        required title,
+        notes,
+        scheduledDateKey,
+        reminderAt,
+        estimatedMinutes,
+        category,
+        required clearNotes,
+        required clearScheduledDate,
+        required clearReminder,
+        required clearEstimatedMinutes,
+        required clearCategory,
+      }) =>
+          tasksCubit.updateTask(
+            task,
+            title: title,
+            notes: notes,
+            scheduledDateKey: scheduledDateKey,
+            reminderAt: reminderAt,
+            estimatedMinutes: estimatedMinutes,
+            category: category,
+            clearNotes: clearNotes,
+            clearScheduledDate: clearScheduledDate,
+            clearReminder: clearReminder,
+            clearEstimatedMinutes: clearEstimatedMinutes,
+            clearCategory: clearCategory,
+          ),
+      onStartDoing: !isPlanningTomorrow && onStartDoing != null
+          ? () => onStartDoing!(task)
+          : null,
+      onScheduleTap: () => _openScheduleSheet(context, task),
+      onMoveToLater: onSendTaskToTasks != null
+          ? () => onSendTaskToTasks!(task)
+          : null,
+      onDelete: () {
+        tasksCubit.deleteTask(task.id);
+        onTaskDeleted?.call(task);
+      },
+    );
   }
 }

@@ -1,198 +1,294 @@
 part of 'focus_list_card.dart';
 
-class _OverflowToggle extends StatefulWidget {
+class _CompletedTasksToggle extends StatelessWidget {
   final bool isExpanded;
-  final int overflowCount;
-  final int completedCount;
+  final int count;
   final VoidCallback onTap;
 
-  const _OverflowToggle({
+  const _CompletedTasksToggle({
     required this.isExpanded,
-    required this.overflowCount,
-    required this.completedCount,
+    required this.count,
     required this.onTap,
   });
 
   @override
-  State<_OverflowToggle> createState() => _OverflowToggleState();
-}
-
-class _OverflowToggleState extends State<_OverflowToggle> {
-  bool _isPressed = false;
-
-  @override
   Widget build(BuildContext context) {
     App.init(context);
-    final count = widget.overflowCount;
-    final done = widget.completedCount;
-    final label = widget.isExpanded
-        ? 'Hide additional tasks'
-        : 'Show $count more ${count == 1 ? 'task' : 'tasks'}';
-    final progressLabel = done > 0 ? ' • $done/$count done' : '';
-
     return GestureDetector(
-      onTapDown: (_) => setState(() => _isPressed = true),
-      onTapUp: (_) => setState(() => _isPressed = false),
-      onTapCancel: () => setState(() => _isPressed = false),
-      onTap: widget.onTap,
+      onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: AnimatedScale(
-        scale: _isPressed ? 0.98 : 1.0,
-        duration: AppProps.quick,
-        curve: Curves.easeOutCubic,
-        child: Container(
-          padding: Space.sym(12, 8),
-          decoration: BoxDecoration(
-            color: widget.isExpanded
-                ? AppTheme.c.subBackground
-                : AppTheme.c.specBackground,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppTheme.c.border, width: 1),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    widget.isExpanded
-                        ? Icons.unfold_less_rounded
-                        : Icons.unfold_more_rounded,
-                    size: 16,
-                    color: AppTheme.c.accent,
-                  ),
-                  Space.x.t08,
-                  Text.rich(
-                    TextSpan(
-                      text: label,
-                      style: AppText.b2b.cl(AppTheme.c.text),
-                      children: [
-                        if (progressLabel.isNotEmpty)
-                          TextSpan(
-                            text: progressLabel,
-                            style: AppText.b2.cl(
-                              done == count
-                                  ? AppTheme.c.accent
-                                  : AppTheme.c.subText,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
+      child: Padding(
+        padding: Space.sym(SpaceToken.t04, SpaceToken.t04),
+        child: Row(
+          children: [
+            AnimatedRotation(
+              turns: isExpanded ? 0.25 : 0.0,
+              duration: AppProps.fast,
+              curve: Curves.easeOutCubic,
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 16,
+                color: AppTheme.c.subText,
               ),
-              AnimatedRotation(
-                turns: widget.isExpanded ? 0.5 : 0.0,
-                duration: AppProps.medium,
-                curve: Curves.easeInOutCubic,
-                child: Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 18,
-                  color: AppTheme.c.subText,
-                ),
-              ),
-            ],
-          ),
+            ),
+            Space.x.t04,
+            Text(
+              'Completed ($count)',
+              style: AppText.b2b.cl(AppTheme.c.subText),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _MaxTasksReachedRow extends StatelessWidget {
-  const _MaxTasksReachedRow({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    App.init(context);
-    return Container(
-      width: double.infinity,
-      padding: Space.sym(12, 8),
-      decoration: BoxDecoration(
-        color: AppTheme.c.subBackground,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppTheme.c.border, width: 1),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.task_alt_rounded, size: 15, color: AppTheme.c.accent),
-          Space.x.t08,
-          Text(
-            'Maximum 10 tasks reached for today',
-            style: AppText.b2.cl(AppTheme.c.subText).copyWith(
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AddTaskRow extends StatelessWidget {
+class _AddTaskRow extends StatefulWidget {
   final TextEditingController controller;
+  final DateTime today;
+  final String activeDayKey;
+  final List<UpcomingTask> upcomingTasks;
+  final Set<String> activeTaskIds;
+  final int? estimatedMinutes;
+  final VoidCallback onPickEstimate;
+  final ValueChanged<UpcomingTask> onPickUpcomingTask;
   final ValueChanged<String> onSubmitted;
 
   const _AddTaskRow({
     super.key,
     required this.controller,
+    required this.today,
+    required this.activeDayKey,
+    required this.upcomingTasks,
+    this.activeTaskIds = const {},
+    required this.estimatedMinutes,
+    required this.onPickEstimate,
+    required this.onPickUpcomingTask,
     required this.onSubmitted,
   });
 
+  @override
+  State<_AddTaskRow> createState() => _AddTaskRowState();
+}
+
+class _AddTaskRowState extends State<_AddTaskRow> {
+  late final FocusNode _focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode = FocusNode()..addListener(_handleFocusChange);
+  }
+
+  void _handleFocusChange() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_handleFocusChange);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
   void _submitIfValid() {
-    if (controller.text.trim().isNotEmpty) {
-      onSubmitted(controller.text);
+    if (widget.controller.text.trim().isNotEmpty) {
+      widget.onSubmitted(widget.controller.text);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     App.init(context);
-    return Row(
-      children: [
-        SizedBox(
-          width: 22,
-          height: 22,
-          child: Icon(Icons.add, size: 14, color: AppTheme.c.subText),
-        ),
-        Space.x.t12,
-        Expanded(
-          child: TextField(
-            controller: controller,
-            maxLength: 300,
-            buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
-            style: AppText.b1.cl(AppTheme.c.text),
-            decoration: InputDecoration(
-              hintText: 'Add a task…',
-              hintStyle: AppText.b1.cl(
-                AppTheme.c.subText.withValues(alpha: 0.6),
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: widget.controller,
+      builder: (_, value, _) {
+        final hasText = value.text.trim().isNotEmpty;
+        final isActive =
+            _focusNode.hasFocus || hasText || widget.estimatedMinutes != null;
+        final suggestions = hasText && widget.upcomingTasks.isNotEmpty
+            ? UpcomingTaskGrouper.matchSuggestions(
+                tasks: widget.upcomingTasks,
+                query: value.text,
+                today: widget.today,
+                activeDayKey: widget.activeDayKey,
+                activeTaskIds: widget.activeTaskIds,
+              )
+            : const <UpcomingTask>[];
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: Space.sym(SpaceToken.t04, SpaceToken.t00),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: Icon(Icons.add, size: 15, color: AppTheme.c.subText),
+                  ),
+                  Space.x.t12,
+                  Expanded(
+                    child: TextField(
+                      controller: widget.controller,
+                      focusNode: _focusNode,
+                      maxLength: 300,
+                      buildCounter: (
+                        _, {
+                        required currentLength,
+                        required isFocused,
+                        maxLength,
+                      }) =>
+                          null,
+                      style: AppText.b1.cl(AppTheme.c.text),
+                      decoration: InputDecoration(
+                        hintText: 'Add a task…',
+                        hintStyle: AppText.b1.cl(
+                          AppTheme.c.subText.withValues(alpha: 0.6),
+                        ),
+                        border: InputBorder.none,
+                        isDense: true,
+                        contentPadding: Space.v.t04,
+                      ),
+                      onSubmitted: (_) => _submitIfValid(),
+                    ),
+                  ),
+                  if (isActive) ...[
+                    if (widget.estimatedMinutes != null) ...[
+                      Space.x.t04,
+                      TaskEstimateBadge(
+                        minutes: widget.estimatedMinutes!,
+                        isHighlighted: true,
+                        onTap: widget.onPickEstimate,
+                      ),
+                      if (hasText) Space.x.t04,
+                    ] else
+                      IconButton(
+                        tooltip: 'Set estimated time',
+                        icon: Icon(
+                          Icons.schedule_rounded,
+                          size: 17,
+                          color: AppTheme.c.subText,
+                        ),
+                        padding: Space.a.t04,
+                        constraints: const BoxConstraints(),
+                        onPressed: widget.onPickEstimate,
+                      ),
+                    if (hasText)
+                      IconButton(
+                        icon: Icon(
+                          Icons.arrow_upward_rounded,
+                          size: 18,
+                          color: AppTheme.c.accent,
+                        ),
+                        padding: Space.a.t04,
+                        constraints: const BoxConstraints(),
+                        onPressed: _submitIfValid,
+                      ),
+                  ],
+                ],
               ),
-              border: InputBorder.none,
-              isDense: true,
-              contentPadding: Space.v.t04,
             ),
-            onSubmitted: (_) => _submitIfValid(),
+            if (suggestions.isNotEmpty) ...[
+              Space.y.t04,
+              _UpcomingSuggestionsList(
+                suggestions: suggestions,
+                today: widget.today,
+                onPick: widget.onPickUpcomingTask,
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _UpcomingSuggestionsList extends StatelessWidget {
+  final List<UpcomingTask> suggestions;
+  final DateTime today;
+  final ValueChanged<UpcomingTask> onPick;
+
+  const _UpcomingSuggestionsList({
+    required this.suggestions,
+    required this.today,
+    required this.onPick,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    App.init(context);
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final task in suggestions)
+          _UpcomingSuggestionChip(
+            task: task,
+            dateLabel:
+                UpcomingTaskGrouper.dateBadge(task.scheduledDateKey, today)
+                    ?.label,
+            onTap: () => onPick(task),
+          ),
+      ],
+    );
+  }
+}
+
+class _UpcomingSuggestionChip extends StatelessWidget {
+  final UpcomingTask task;
+  final String? dateLabel;
+  final VoidCallback onTap;
+
+  const _UpcomingSuggestionChip({
+    required this.task,
+    required this.dateLabel,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    App.init(context);
+    final label =
+        dateLabel != null ? '${task.title} · $dateLabel' : task.title;
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: Space.sym(10, 5),
+        decoration: BoxDecoration(
+          color: AppTheme.c.accent.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: AppTheme.c.accent.withValues(alpha: 0.3),
+            width: 1,
           ),
         ),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: controller,
-          builder: (_, value, _) {
-            if (value.text.trim().isEmpty) return const SizedBox.shrink();
-            return IconButton(
-              icon: Icon(
-                Icons.arrow_upward_rounded,
-                size: 18,
-                color: AppTheme.c.accent,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.upcoming_rounded,
+              size: 13,
+              color: AppTheme.c.accent,
+            ),
+            Space.x.t04,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 210),
+              child: Text(
+                label,
+                style: AppText.l1b.cl(AppTheme.c.accent),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              padding: Space.a.t04,
-              constraints: const BoxConstraints(),
-              onPressed: _submitIfValid,
-            );
-          },
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

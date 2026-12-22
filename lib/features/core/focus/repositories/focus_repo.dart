@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:unbroken_mobile/features/core/focus/domain/task_estimate.dart';
 import 'package:unbroken_mobile/services/fault/faults.dart';
 import 'package:unbroken_mobile/services/firebase/collections.dart';
 import 'package:unbroken_mobile/services/firebase/firebase_config.dart';
