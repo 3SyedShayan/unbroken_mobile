@@ -21,6 +21,24 @@ sealed class Fault<T> {
   final StackTrace stackTrace;
 
   factory Fault.fromObjectAndStackTrace(Object object, StackTrace stackTrace) {
+    if (object is Fault<T>) {
+      return object;
+    }
+    if (object is Fault) {
+      return switch (object) {
+        final HttpFault f => HttpFault<T>(f.body, f.stackTrace),
+        final FirebaseAuthFault f =>
+          FirebaseAuthFault<T>(f.errorMessage, f.stackTrace),
+        final FirebaseFault f => FirebaseFault<T>(f.errorMessage, f.stackTrace),
+        final AiFault f => AiFault<T>(f.errorMessage, f.stackTrace),
+        final ExceptionFault f => ExceptionFault<T>(f.exception, f.stackTrace),
+        final ErrorFault f => ErrorFault<T>(f.error, f.stackTrace),
+        final UnknownFault f => UnknownFault<T>(f.text, f.stackTrace),
+        final NetworkFault f => NetworkFault<T>(f.text, f.stackTrace),
+        final CustomFault f => UnknownFault<T>(f.message, f.stackTrace),
+      };
+    }
+
     final Fault<T> fault = switch (object) {
       final http.ClientException ex =>
         HttpFault<T>.fromClientException(ex, stackTrace),
