@@ -229,6 +229,30 @@ void main() {
       await cubit.close();
       repo.dispose();
     });
+
+    test('SettingsCubit.hasInitialSnapshot tracks first remote snapshot and respects remote dayEndHour for earlyEndedDayKey', () async {
+      final repo = _FakeSettingsRepo();
+      repo.localStore['earlyEndedDayKey'] = '2026-11-14';
+      // 4:30 AM on Nov 15: logical day is Nov 15 with default dayEndHour=3,
+      // but STILL Nov 14 when remote dayEndHour=6.
+      final cubit = SettingsCubit(
+        repo: repo,
+        clock: () => DateTime(2026, 11, 15, 4, 30),
+      );
+      expect(cubit.hasInitialSnapshot, isFalse);
+
+      final observeFuture = cubit.startObserving('u1@example.com');
+      await Future<void>.delayed(Duration.zero);
+      repo._ctrl.add({'dayEndHour': 6, 'earlyEndedDayKey': null});
+      await observeFuture;
+
+      expect(cubit.hasInitialSnapshot, isTrue);
+      expect(cubit.state.settings.dayEndHour, 6);
+      expect(cubit.state.settings.earlyEndedDayKey, '2026-11-14');
+
+      await cubit.close();
+      repo.dispose();
+    });
   });
 
   group('UnfinishedTasksAction Settings & Migration', () {

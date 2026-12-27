@@ -23,6 +23,8 @@ class SettingsCubit extends Cubit<SettingsState> {
   StreamSubscription<Map<String, dynamic>?>? _sub;
   String? _currentUid;
   Future<DaySettings>? _loadLocalFuture;
+  bool _hasInitialSnapshot = false;
+  bool get hasInitialSnapshot => _hasInitialSnapshot;
 
   SettingsCubit({SettingsRepo? repo, DateTime Function()? clock})
       : _repo = repo ?? SettingsRepo.ins,
@@ -37,6 +39,7 @@ class SettingsCubit extends Cubit<SettingsState> {
     _sub = null;
     _currentUid = null;
     _loadLocalFuture = null;
+    _hasInitialSnapshot = false;
     if (!isClosed) {
       emit(SettingsState.def());
     }
@@ -101,6 +104,7 @@ class SettingsCubit extends Cubit<SettingsState> {
     await loadLocal();
     if (_currentUid == uid && _sub != null) return state.settings;
     _currentUid = uid;
+    _hasInitialSnapshot = false;
     await _sub?.cancel();
 
     final firstSnapshot = Completer<DaySettings>();
@@ -121,7 +125,7 @@ class SettingsCubit extends Cubit<SettingsState> {
           final effectiveWake = hasRemoteWake
               ? parsed.wakeTimeMinutes.clamp(0, 1439)
               : state.settings.wakeTimeMinutes;
-          final currentLogicalKey = state.settings.logicalDayKey(_clock());
+          final currentLogicalKey = parsed.logicalDayKey(_clock());
           final localEndedToday =
               state.settings.earlyEndedDayKey == currentLogicalKey;
           final effectiveEarlyEnded =
@@ -139,6 +143,7 @@ class SettingsCubit extends Cubit<SettingsState> {
             sleepTimeMinutes: effectiveSleep,
             wakeTimeMinutes: effectiveWake,
           );
+          _hasInitialSnapshot = true;
           if (!isClosed) {
             emit(state.copyWith(
               settings: updated,
@@ -158,8 +163,11 @@ class SettingsCubit extends Cubit<SettingsState> {
           if (!firstSnapshot.isCompleted) {
             firstSnapshot.complete(updated);
           }
-        } else if (!firstSnapshot.isCompleted) {
-          firstSnapshot.complete(state.settings);
+        } else {
+          _hasInitialSnapshot = true;
+          if (!firstSnapshot.isCompleted) {
+            firstSnapshot.complete(state.settings);
+          }
         }
       },
       onError: (Object e, StackTrace s) {
@@ -170,11 +178,13 @@ class SettingsCubit extends Cubit<SettingsState> {
           stackTrace: s,
         );
         SyncStatusTracker.ins.reportError();
+        _hasInitialSnapshot = true;
         if (!firstSnapshot.isCompleted) {
           firstSnapshot.complete(state.settings);
         }
       },
       onDone: () {
+        _hasInitialSnapshot = true;
         if (!firstSnapshot.isCompleted) {
           firstSnapshot.complete(state.settings);
         }
@@ -183,7 +193,10 @@ class SettingsCubit extends Cubit<SettingsState> {
 
     return firstSnapshot.future.timeout(
       const Duration(seconds: 2),
-      onTimeout: () => state.settings,
+      onTimeout: () {
+        _hasInitialSnapshot = true;
+        return state.settings;
+      },
     );
   }
 

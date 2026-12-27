@@ -161,10 +161,12 @@ class _ScreenState extends ChangeNotifier {
         final docId = user?.firestoreDocumentId ?? user?.uid;
         final tomorrowKey = DaySettings.dayKey(tomorrow);
 
-        // Snapshot today's final state and switch activeDayKey to tomorrow BEFORE
-        // moving unfinished tasks so today's historical ledger stays exact.
+        // Flush pending edits, calculate & lock today's final state, and switch
+        // activeDayKey to tomorrow BEFORE moving unfinished tasks so today's
+        // historical ledger stays exact.
+        await tasksCubit.flushPendingCommits();
         final latestTodayTasks = tasksCubit.state.tasksForDay(naturalTodayKey);
-        await focusCubit.syncDerivedDay(
+        await focusCubit.finalizeDay(
           dayKey: naturalTodayKey,
           tasks: latestTodayTasks,
         );

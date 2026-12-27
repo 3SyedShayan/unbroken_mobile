@@ -21,6 +21,8 @@ import 'package:unbroken_mobile/features/core/habits/widgets/habit_row_card.dart
 import 'package:unbroken_mobile/features/core/habits/widgets/today_hero_card.dart';
 import 'package:unbroken_mobile/features/core/home/views/home/home.dart';
 import 'package:unbroken_mobile/features/core/home/widgets/end_day_sheet.dart';
+import 'package:unbroken_mobile/features/core/progress/domain/progress_aggregator.dart';
+import 'package:unbroken_mobile/features/core/progress/domain/progress_range.dart';
 import 'package:unbroken_mobile/features/core/tasks/repositories/tasks_repo.dart';
 import 'package:unbroken_mobile/features/core/tasks/viewmodel/cubit.dart';
 import 'package:unbroken_mobile/features/core/tasks/views/day_plan/day_plan.dart';
@@ -556,12 +558,23 @@ void main() {
     expect(settingsRepo.settingsData['earlyEndedDayKey'], todayKey);
 
     // Today's historical focus snapshot must preserve BOTH tasks (1/2, not 1/1)
+    // and be durably locked with isFinalized: true.
     final savedTodayFocus = focusRepo.docs.firstWhere(
       (d) => d['logicalDayKey'] == todayKey,
     );
+    expect(savedTodayFocus['isFinalized'], isTrue);
     final savedSlots = (savedTodayFocus['slots'] as Map).values.toList();
     expect(savedSlots.length, 2);
     expect(savedSlots.where((s) => (s as Map)['done'] == true).length, 1);
+
+    // Simulate reconcile loop attempting to overwrite today with only remaining done task
+    await focusCubit.syncDerivedDay(
+      dayKey: todayKey,
+      tasks: tasksCubit.state.tasksForDay(todayKey),
+    );
+    final afterSyncFocus = focusCubit.state.focusForDay(todayKey);
+    expect(afterSyncFocus.isFinalized, isTrue);
+    expect(afterSyncFocus.itemsList.length, 2);
 
     // Add a new task specifically for tomorrow
     final tomorrowAddField = find.widgetWithText(TextField, 'Add a task…');
@@ -606,6 +619,35 @@ void main() {
           .toList(),
       containsAll(['Finish report', 'Morning workout prep']),
     );
+
+    // Simulate 3:00 AM rollover & pruning earlyEndedDayKey — locked progress stays 1/2 (50%), never 100%
+    final nextDay3Am = DateTime(
+      tomorrow.year,
+      tomorrow.month,
+      tomorrow.day,
+      3,
+      0,
+    );
+    await settingsCubit.pruneExpiredEarlyEnd(now: nextDay3Am, uid: 'u1');
+    await tasksCubit.applyDailyRollover(
+      asOf: nextDay3Am,
+      settings: settingsCubit.state.settings,
+      onSnapshotDayBeforeRollover: (fromDayKey, dayTasks) =>
+          focusCubit.finalizeDay(dayKey: fromDayKey, tasks: dayTasks),
+    );
+    final progressSnapshot = ProgressAggregator.compute(
+      activeHabits: const [],
+      entries: const [],
+      focusList: focusCubit.state.focusList,
+      goals: const [],
+      settings: settingsCubit.state.settings,
+      range: ProgressRange.oneWeek,
+      now: nextDay3Am,
+    );
+    final lockedDaySummary = progressSnapshot.daysByKey[todayKey]!;
+    expect(lockedDaySummary.tasksDone, 1);
+    expect(lockedDaySummary.tasksTotal, 2);
+    expect(lockedDaySummary.momentumPercent, 50);
 
     await authCubit.close();
     await settingsCubit.close();

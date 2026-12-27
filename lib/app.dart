@@ -156,7 +156,10 @@ class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
     try {
       final tasksCubit = TasksCubit.c(context);
       final focusCubit = FocusCubit.c(context);
-      if (!tasksCubit.hasInitialSnapshot || !focusCubit.hasInitialSnapshot) {
+      final settingsCubit = SettingsCubit.c(context);
+      if (!tasksCubit.hasInitialSnapshot ||
+          !focusCubit.hasInitialSnapshot ||
+          !settingsCubit.hasInitialSnapshot) {
         return;
       }
 
@@ -173,7 +176,9 @@ class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
         final tasksCubit = TasksCubit.c(context);
         final focusCubit = FocusCubit.c(context);
         final settingsCubit = SettingsCubit.c(context);
-        if (!tasksCubit.hasInitialSnapshot || !focusCubit.hasInitialSnapshot) {
+        if (!tasksCubit.hasInitialSnapshot ||
+            !focusCubit.hasInitialSnapshot ||
+            !settingsCubit.hasInitialSnapshot) {
           break;
         }
         final settings = settingsCubit.state.settings;
@@ -186,7 +191,6 @@ class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
           naturalToday.day + 1,
         );
         final tomorrowKey = DaySettings.dayKey(tomorrow);
-        final activeDayKey = settings.activeDayKey(now);
 
         await tasksCubit.migrateLegacyFocusTasks(
           focusList: focusCubit.state.focusList,
@@ -197,24 +201,34 @@ class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
           asOf: now,
           settings: settings,
           onSnapshotDayBeforeRollover: (fromDayKey, dayTasks) =>
-              focusCubit.syncDerivedDay(
+              focusCubit.finalizeDay(
                 dayKey: fromDayKey,
                 tasks: dayTasks,
-                onlyIfMissing: true,
               ),
         );
         if (!context.mounted) break;
+        // Re-read fresh settings/time after async work so an in-flight End Day
+        // or 3:00 AM boundary transition cannot overwrite a locked day.
+        final freshSettings = settingsCubit.state.settings;
+        final freshNow = DateTime.now();
+        final freshNaturalTodayKey = freshSettings.logicalDayKey(freshNow);
+        final freshActiveDayKey = freshSettings.activeDayKey(freshNow);
+
         final activeCubit = ActiveTaskCubit.maybeOf(context);
         final activeSession = activeCubit?.state.session;
         if (activeSession != null &&
-            (activeSession.dayKey == settings.earlyEndedDayKey ||
-                activeSession.dayKey.compareTo(naturalTodayKey) < 0)) {
+            (activeSession.dayKey == freshSettings.earlyEndedDayKey ||
+                activeSession.dayKey.compareTo(freshNaturalTodayKey) < 0)) {
           unawaited(activeCubit!.stopSession());
         }
-        if (activeDayKey != settings.earlyEndedDayKey) {
+        final isFinalized =
+            focusCubit.state.focusForDay(freshActiveDayKey).isFinalized;
+        if (freshActiveDayKey != freshSettings.earlyEndedDayKey &&
+            freshActiveDayKey.compareTo(freshNaturalTodayKey) >= 0 &&
+            !isFinalized) {
           await focusCubit.syncDerivedDay(
-            dayKey: activeDayKey,
-            tasks: tasksCubit.state.tasksForDay(activeDayKey),
+            dayKey: freshActiveDayKey,
+            tasks: tasksCubit.state.tasksForDay(freshActiveDayKey),
           );
         }
       } while (_needsReconcileAgain && context.mounted);
