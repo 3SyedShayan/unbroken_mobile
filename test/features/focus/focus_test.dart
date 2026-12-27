@@ -278,6 +278,37 @@ void main() {
       );
       expect(stats.current, 2);
     });
+
+    test('finalizeDay persists isFinalized even when slots match and blocks later overwrites or deletes', () async {
+      final tasks = [
+        const UpcomingTask(id: 't_1', title: 'Done task', isCompleted: true),
+        const UpcomingTask(id: 't_2', title: 'Moved task', isCompleted: false),
+      ];
+
+      // First live sync writes slots without isFinalized
+      await cubit.syncDerivedDay(dayKey: '2026-11-17', tasks: tasks);
+      expect(repo.upsertCalls, 1);
+      expect(repo.savedData['2026-11-17']!['isFinalized'], isNull);
+
+      // Finalizing with identical slots MUST still persist isFinalized: true
+      await cubit.finalizeDay(dayKey: '2026-11-17', tasks: tasks);
+      expect(repo.upsertCalls, 2);
+      expect(repo.savedData['2026-11-17']!['isFinalized'], isTrue);
+      expect(cubit.state.focusForDay('2026-11-17').isFinalized, isTrue);
+
+      // Subsequent syncDerivedDay with only the done task (100%) is ignored
+      await cubit.syncDerivedDay(
+        dayKey: '2026-11-17',
+        tasks: [tasks.first],
+      );
+      expect(repo.upsertCalls, 2);
+      expect(cubit.state.focusForDay('2026-11-17').itemsList.length, 2);
+
+      // Subsequent syncDerivedDay with empty list must NOT delete finalized doc
+      await cubit.syncDerivedDay(dayKey: '2026-11-17', tasks: const []);
+      expect(repo.deletedKeys, isEmpty);
+      expect(cubit.state.focusForDay('2026-11-17').itemsList.length, 2);
+    });
   });
 
   group('TaskEstimate', () {

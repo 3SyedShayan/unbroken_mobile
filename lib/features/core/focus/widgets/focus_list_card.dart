@@ -94,16 +94,16 @@ class _FocusListCardState extends State<FocusListCard> {
     final tasksCubit = TasksCubit.maybeOf(context);
     if (tasksCubit == null) return;
     final focusCubit = FocusCubit.maybeOf(context);
+    if (focusCubit != null && !focusCubit.hasInitialSnapshot) return;
     unawaited(
       tasksCubit.applyDailyRollover(
         asOf: widget.now,
         settings: widget.settings,
         onSnapshotDayBeforeRollover: focusCubit == null
             ? null
-            : (fromDayKey, dayTasks) => focusCubit.syncDerivedDay(
+            : (fromDayKey, dayTasks) => focusCubit.finalizeDay(
                   dayKey: fromDayKey,
                   tasks: dayTasks,
-                  onlyIfMissing: true,
                 ),
       ),
     );

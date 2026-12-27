@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$DailyFocus {
 
- String get logicalDayKey; Map<String, FocusItem> get slots; DateTime? get updatedAt;
+ String get logicalDayKey; Map<String, FocusItem> get slots; bool get isFinalized; DateTime? get updatedAt;
 /// Create a copy of DailyFocus
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $DailyFocusCopyWith<DailyFocus> get copyWith => _$DailyFocusCopyWithImpl<DailyFo
 @override
 bool operator ==(Object other) {
   final _this = this as DailyFocus;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DailyFocus&&(identical(other.logicalDayKey, _this.logicalDayKey) || other.logicalDayKey == _this.logicalDayKey)&&const DeepCollectionEquality().equals(other.slots, _this.slots)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DailyFocus&&(identical(other.logicalDayKey, _this.logicalDayKey) || other.logicalDayKey == _this.logicalDayKey)&&const DeepCollectionEquality().equals(other.slots, _this.slots)&&(identical(other.isFinalized, _this.isFinalized) || other.isFinalized == _this.isFinalized)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as DailyFocus;
-  return Object.hash(runtimeType,_this.logicalDayKey,const DeepCollectionEquality().hash(_this.slots),_this.updatedAt);
+  return Object.hash(runtimeType,_this.logicalDayKey,const DeepCollectionEquality().hash(_this.slots),_this.isFinalized,_this.updatedAt);
 }
 
 @override
 String toString() {
   final _this = this as DailyFocus;
-  return 'DailyFocus(logicalDayKey: ${_this.logicalDayKey}, slots: ${_this.slots}, updatedAt: ${_this.updatedAt})';
+  return 'DailyFocus(logicalDayKey: ${_this.logicalDayKey}, slots: ${_this.slots}, isFinalized: ${_this.isFinalized}, updatedAt: ${_this.updatedAt})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $DailyFocusCopyWith<$Res>  {
   factory $DailyFocusCopyWith(DailyFocus value, $Res Function(DailyFocus) _then) = _$DailyFocusCopyWithImpl;
 @useResult
 $Res call({
- String logicalDayKey, Map<String, FocusItem> slots, DateTime? updatedAt
+ String logicalDayKey, Map<String, FocusItem> slots, bool isFinalized, DateTime? updatedAt
 });
 
 
@@ -71,11 +71,12 @@ class _$DailyFocusCopyWithImpl<$Res>
 
 /// Create a copy of DailyFocus
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? logicalDayKey = null,Object? slots = null,Object? updatedAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? logicalDayKey = null,Object? slots = null,Object? isFinalized = null,Object? updatedAt = freezed,}) {
   return _then(DailyFocus(
 logicalDayKey: null == logicalDayKey ? _self.logicalDayKey : logicalDayKey // ignore: cast_nullable_to_non_nullable
 as String,slots: null == slots ? _self.slots : slots // ignore: cast_nullable_to_non_nullable
-as Map<String, FocusItem>,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
+as Map<String, FocusItem>,isFinalized: null == isFinalized ? _self.isFinalized : isFinalized // ignore: cast_nullable_to_non_nullable
+as bool,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));
 }
@@ -161,10 +162,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String logicalDayKey,  Map<String, FocusItem> slots,  DateTime? updatedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String logicalDayKey,  Map<String, FocusItem> slots,  bool isFinalized,  DateTime? updatedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DailyFocus() when $default != null:
-return $default(_that.logicalDayKey,_that.slots,_that.updatedAt);case _:
+return $default(_that.logicalDayKey,_that.slots,_that.isFinalized,_that.updatedAt);case _:
   return orElse();
 
 }
@@ -182,10 +183,10 @@ return $default(_that.logicalDayKey,_that.slots,_that.updatedAt);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String logicalDayKey,  Map<String, FocusItem> slots,  DateTime? updatedAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String logicalDayKey,  Map<String, FocusItem> slots,  bool isFinalized,  DateTime? updatedAt)  $default,) {final _that = this;
 switch (_that) {
 case _DailyFocus():
-return $default(_that.logicalDayKey,_that.slots,_that.updatedAt);case _:
+return $default(_that.logicalDayKey,_that.slots,_that.isFinalized,_that.updatedAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -202,10 +203,10 @@ return $default(_that.logicalDayKey,_that.slots,_that.updatedAt);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String logicalDayKey,  Map<String, FocusItem> slots,  DateTime? updatedAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String logicalDayKey,  Map<String, FocusItem> slots,  bool isFinalized,  DateTime? updatedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _DailyFocus() when $default != null:
-return $default(_that.logicalDayKey,_that.slots,_that.updatedAt);case _:
+return $default(_that.logicalDayKey,_that.slots,_that.isFinalized,_that.updatedAt);case _:
   return null;
 
 }
@@ -217,7 +218,7 @@ return $default(_that.logicalDayKey,_that.slots,_that.updatedAt);case _:
 @JsonSerializable()
 
 class _DailyFocus extends DailyFocus {
-  const _DailyFocus({required this.logicalDayKey,  Map<String, FocusItem> slots = const <String, FocusItem>{}, this.updatedAt}): _slots = slots,super._();
+  const _DailyFocus({required this.logicalDayKey,  Map<String, FocusItem> slots = const <String, FocusItem>{}, this.isFinalized = false, this.updatedAt}): _slots = slots,super._();
   factory _DailyFocus.fromJson(Map<String, dynamic> json) => _$DailyFocusFromJson(json);
 
 @override final  String logicalDayKey;
@@ -228,6 +229,7 @@ class _DailyFocus extends DailyFocus {
   return EqualUnmodifiableMapView(_slots);
 }
 
+@override@JsonKey() final  bool isFinalized;
 @override final  DateTime? updatedAt;
 
 /// Create a copy of DailyFocus
@@ -243,18 +245,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DailyFocus&&(identical(other.logicalDayKey, logicalDayKey) || other.logicalDayKey == logicalDayKey)&&const DeepCollectionEquality().equals(other.slots, _slots)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DailyFocus&&(identical(other.logicalDayKey, logicalDayKey) || other.logicalDayKey == logicalDayKey)&&const DeepCollectionEquality().equals(other.slots, _slots)&&(identical(other.isFinalized, isFinalized) || other.isFinalized == isFinalized)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,logicalDayKey,const DeepCollectionEquality().hash(_slots),updatedAt);
+    return Object.hash(runtimeType,logicalDayKey,const DeepCollectionEquality().hash(_slots),isFinalized,updatedAt);
 }
 
 @override
 String toString() {
-    return 'DailyFocus(logicalDayKey: $logicalDayKey, slots: $slots, updatedAt: $updatedAt)';
+    return 'DailyFocus(logicalDayKey: $logicalDayKey, slots: $slots, isFinalized: $isFinalized, updatedAt: $updatedAt)';
 }
 
 
@@ -265,7 +267,7 @@ abstract mixin class _$DailyFocusCopyWith<$Res> implements $DailyFocusCopyWith<$
   factory _$DailyFocusCopyWith(_DailyFocus value, $Res Function(_DailyFocus) _then) = __$DailyFocusCopyWithImpl;
 @override @useResult
 $Res call({
- String logicalDayKey, Map<String, FocusItem> slots, DateTime? updatedAt
+ String logicalDayKey, Map<String, FocusItem> slots, bool isFinalized, DateTime? updatedAt
 });
 
 
@@ -282,11 +284,12 @@ class __$DailyFocusCopyWithImpl<$Res>
 
 /// Create a copy of DailyFocus
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? logicalDayKey = null,Object? slots = null,Object? updatedAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? logicalDayKey = null,Object? slots = null,Object? isFinalized = null,Object? updatedAt = freezed,}) {
   return _then(_DailyFocus(
 logicalDayKey: null == logicalDayKey ? _self.logicalDayKey : logicalDayKey // ignore: cast_nullable_to_non_nullable
 as String,slots: null == slots ? _self._slots : slots // ignore: cast_nullable_to_non_nullable
-as Map<String, FocusItem>,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
+as Map<String, FocusItem>,isFinalized: null == isFinalized ? _self.isFinalized : isFinalized // ignore: cast_nullable_to_non_nullable
+as bool,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));
 }

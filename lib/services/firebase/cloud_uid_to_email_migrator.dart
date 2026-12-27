@@ -502,6 +502,7 @@ abstract final class CloudUidToEmailMigrator {
     final payload = <String, dynamic>{
       'logicalDayKey': dayKey,
       'slots': cleanedSlots,
+      if (data['isFinalized'] == true) 'isFinalized': true,
       'updatedAt':
           _timestampValue(data['updatedAt']) ?? FieldValue.serverTimestamp(),
     };

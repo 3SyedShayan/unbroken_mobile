@@ -80,6 +80,11 @@ class _FocusProvider {
       final payload = Map<String, dynamic>.from(raw);
       payload['logicalDayKey'] = logicalDayKey;
       payload['updatedAt'] = FieldValue.serverTimestamp();
+      if (payload['isFinalized'] == true) {
+        payload['isFinalized'] = true;
+      } else {
+        payload.remove('isFinalized');
+      }
 
       final rawSlots = payload['slots'];
       if (rawSlots is Map) {

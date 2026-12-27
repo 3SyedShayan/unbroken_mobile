@@ -11,6 +11,7 @@ abstract class DailyFocus with _$DailyFocus {
   const factory DailyFocus({
     required String logicalDayKey,
     @Default(<String, FocusItem>{}) Map<String, FocusItem> slots,
+    @Default(false) bool isFinalized,
     DateTime? updatedAt,
   }) = _DailyFocus;
 

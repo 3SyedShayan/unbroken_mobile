@@ -260,16 +260,29 @@ class FocusCubit extends Cubit<FocusState> {
     }
   }
 
+  /// Permanently snapshots and locks [tasks] into `focus/{dayKey}` as a
+  /// finalized historical ledger entry. No-op if already finalized.
+  Future<void> finalizeDay({
+    required String dayKey,
+    required List<UpcomingTask> tasks,
+  }) =>
+      syncDerivedDay(dayKey: dayKey, tasks: tasks, finalize: true);
+
   /// One-way mirror writing [tasks] into `focus/{dayKey}` as a historical
-  /// snapshot for Streaks and Progress heatmaps. No-op when unchanged.
+  /// snapshot for Streaks and Progress heatmaps. No-op when unchanged or
+  /// when the day has already been finalized.
   Future<void> syncDerivedDay({
     required String dayKey,
     required List<UpcomingTask> tasks,
     bool onlyIfMissing = false,
+    bool finalize = false,
   }) async {
     if (_currentUid == null) return;
 
-    final currentItems = state.focusForDay(dayKey).itemsList;
+    final currentFocus = state.focusForDay(dayKey);
+    if (currentFocus.isFinalized) return;
+
+    final currentItems = currentFocus.itemsList;
     if (onlyIfMissing && currentItems.isNotEmpty) return;
 
     final seenIds = <String>{};
@@ -291,10 +304,23 @@ class FocusCubit extends Cubit<FocusState> {
       );
     }
 
-    if (_areItemsEqual(currentItems, derived)) return;
+    if (finalize && derived.isEmpty) {
+      if (currentItems.isEmpty) return;
+      return;
+    }
 
-    _applyOptimisticFocus(dayKey: dayKey, items: derived);
-    await _commitRemote(dayKey: dayKey, items: derived);
+    if (!finalize && _areItemsEqual(currentItems, derived)) return;
+
+    _applyOptimisticFocus(
+      dayKey: dayKey,
+      items: derived,
+      isFinalized: finalize,
+    );
+    await _commitRemote(
+      dayKey: dayKey,
+      items: derived,
+      isFinalized: finalize,
+    );
   }
 
   static bool _areItemsEqual(List<FocusItem> a, List<FocusItem> b) {
@@ -314,6 +340,7 @@ class FocusCubit extends Cubit<FocusState> {
   void _applyOptimisticFocus({
     required String dayKey,
     required List<FocusItem> items,
+    bool isFinalized = false,
   }) {
     final validItems = items.where((it) => it.text.trim().isNotEmpty).toList();
     final hotKey = _subscribedHotWindowKey;
@@ -342,7 +369,11 @@ class FocusCubit extends Cubit<FocusState> {
       );
     }
 
-    final updated = DailyFocus(logicalDayKey: dayKey, slots: slotsMap);
+    final updated = DailyFocus(
+      logicalDayKey: dayKey,
+      slots: slotsMap,
+      isFinalized: isFinalized,
+    );
     if (isHot) {
       _hotFocus = List<DailyFocus>.from(_hotFocus)
         ..removeWhere((f) => f.logicalDayKey == dayKey)
@@ -360,6 +391,7 @@ class FocusCubit extends Cubit<FocusState> {
   Future<void> _commitRemote({
     required String dayKey,
     required List<FocusItem> items,
+    bool isFinalized = false,
   }) async {
     final uid = _currentUid;
     if (uid == null) return;
@@ -400,6 +432,7 @@ class FocusCubit extends Cubit<FocusState> {
       await _repo.upsertFocus(uid, dayKey, {
         'logicalDayKey': dayKey,
         'slots': jsonSlots,
+        if (isFinalized) 'isFinalized': true,
       });
     } on Fault catch (f) {
       if (!isClosed) {

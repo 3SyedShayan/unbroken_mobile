@@ -194,6 +194,14 @@ void main() {
       expect(slots['1']['estimatedMinutes'], equals(1440)); // clamped
       expect(slots['2']['text'], equals('Task D'));
       expect(slots['2'].containsKey('estimatedMinutes'), isFalse);
+      expect(sanitized.payload.containsKey('isFinalized'), isFalse);
+
+      final finalized = CloudUidToEmailMigrator.sanitizeFocusPayload(
+        docID: '2026-11-24',
+        data: {...input, 'isFinalized': true},
+      );
+      expect(finalized, isNotNull);
+      expect(finalized!.payload['isFinalized'], isTrue);
     });
 
     test('sanitizeGoalHorizonPayload and sanitizeGoalItemPayload enforce constraints', () {
