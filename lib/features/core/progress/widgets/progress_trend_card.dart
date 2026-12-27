@@ -34,6 +34,7 @@ class ProgressTrendCard extends StatelessWidget {
             xLabel: p.label,
             hasData: p.hasEligible,
             markerCount: p.goalsCompleted,
+            isOngoing: p.isOngoing,
           ),
         )
         .toList(growable: false);
@@ -209,6 +210,9 @@ class _ScrubReadoutBar extends StatelessWidget {
       );
     }
     final detail = parts.isEmpty ? 'No activity logged' : parts.join(' · ');
+    final readoutText = point.isOngoing
+        ? '${point.detailLabel} · In progress · $detail'
+        : '${point.detailLabel} · $detail';
 
     return Row(
       children: [
@@ -226,7 +230,7 @@ class _ScrubReadoutBar extends StatelessWidget {
         Space.x.t08,
         Expanded(
           child: Text(
-            '${point.detailLabel} · $detail',
+            readoutText,
             style: AppText.l1.cl(AppTheme.c.text),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

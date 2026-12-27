@@ -72,6 +72,7 @@ class ProgressChartPoint {
   final int unbrokenDays;
   final int goalsCompleted;
   final bool isWeeklyBucket;
+  final bool isOngoing;
 
   const ProgressChartPoint({
     required this.startDay,
@@ -89,6 +90,7 @@ class ProgressChartPoint {
     required this.unbrokenDays,
     required this.goalsCompleted,
     required this.isWeeklyBucket,
+    this.isOngoing = false,
   });
 
   int percentFor(ActivityFilter filter) {

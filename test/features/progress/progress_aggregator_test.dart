@@ -414,5 +414,71 @@ void main() {
       expect(snapshot.goalsSummary.customHorizons.length, 1);
       expect(snapshot.goalsSummary.customHorizons.first.title, 'Q4 Sprint');
     });
+
+    test('marks only trailing chart point as ongoing until day is ended early or finalized', () {
+      final h1 = Habit(
+        id: 'h_1',
+        name: 'Run',
+        createdAt: DateTime(2026, 10, 1, 8, 0),
+      );
+
+      final activeSnap = ProgressAggregator.compute(
+        activeHabits: [h1],
+        entries: [entry('h_1', DateTime(2026, 11, 22))],
+        focusList: const [],
+        goals: const [],
+        settings: settings,
+        range: ProgressRange.oneWeek,
+        now: now,
+      );
+      expect(activeSnap.chartPoints.last.isOngoing, isTrue);
+      for (var i = 0; i < activeSnap.chartPoints.length - 1; i++) {
+        expect(activeSnap.chartPoints[i].isOngoing, isFalse);
+      }
+
+      // Ended early via settings clears isOngoing on today's point
+      final endedEarlySnap = ProgressAggregator.compute(
+        activeHabits: [h1],
+        entries: [entry('h_1', DateTime(2026, 11, 22))],
+        focusList: const [],
+        goals: const [],
+        settings: settings.copyWith(earlyEndedDayKey: '2026-11-23'),
+        range: ProgressRange.oneWeek,
+        now: now,
+      );
+      expect(endedEarlySnap.chartPoints.last.isOngoing, isFalse);
+
+      // Finalized focus doc also clears isOngoing on today's point
+      final finalizedSnap = ProgressAggregator.compute(
+        activeHabits: [h1],
+        entries: [entry('h_1', DateTime(2026, 11, 22))],
+        focusList: const [
+          DailyFocus(
+            logicalDayKey: '2026-11-23',
+            slots: {
+              '0': FocusItem(id: 't1', text: 'Task', done: false),
+            },
+            isFinalized: true,
+          ),
+        ],
+        goals: const [],
+        settings: settings,
+        range: ProgressRange.threeMonths,
+        now: now,
+      );
+      expect(finalizedSnap.chartPoints.last.isOngoing, isFalse);
+      expect(
+        ProgressAggregator.compute(
+          activeHabits: [h1],
+          entries: [entry('h_1', DateTime(2026, 11, 22))],
+          focusList: const [],
+          goals: const [],
+          settings: settings,
+          range: ProgressRange.threeMonths,
+          now: now,
+        ).chartPoints.last.isOngoing,
+        isTrue,
+      );
+    });
   });
 }

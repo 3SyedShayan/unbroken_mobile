@@ -599,4 +599,88 @@ void main() {
       expect(find.byType(GoalsProgressStrip), findsNothing);
     });
   });
+
+  group('ProgressTrendCard ongoing-day readout', () {
+    ProgressSnapshot buildTrendSnapshot({required bool isOngoing}) {
+      final day = DateTime(2026, 11, 23);
+      return ProgressSnapshot(
+        range: ProgressRange.oneWeek,
+        startDay: DateTime(2026, 11, 17),
+        endDay: day,
+        daysByKey: const {},
+        consistencyPercent: 50,
+        deltaVsPreviousPercent: null,
+        activeDaysCount: 2,
+        unbrokenDaysCount: 0,
+        bestHabitStreak: 1,
+        activeStreaksCount: 1,
+        taskSummary: const TaskRangeSummary(
+          currentStreak: 0,
+          bestStreak: 0,
+          clearedDaysInRange: 0,
+          trackedDaysInRange: 1,
+          completionRatePercent: 50,
+        ),
+        habitSummaries: const [],
+        strongestWeekday: null,
+        topHabit: null,
+        goalsCompletedInRange: 0,
+        chartPoints: [
+          ProgressChartPoint(
+            startDay: day,
+            endDay: day,
+            label: 'Mon',
+            detailLabel: 'Mon, Nov 23',
+            allPercent: 50,
+            habitsPercent: 50,
+            tasksPercent: 50,
+            hasEligible: true,
+            habitsDone: 1,
+            habitsTotal: 2,
+            tasksDone: 1,
+            tasksTotal: 2,
+            unbrokenDays: 0,
+            goalsCompleted: 0,
+            isWeeklyBucket: false,
+            isOngoing: isOngoing,
+          ),
+        ],
+      );
+    }
+
+    testWidgets('shows In progress when inspecting an ongoing day and omits it once finalized',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ProgressTrendCard(
+              snapshot: buildTrendSnapshot(isOngoing: true),
+              filter: ActivityFilter.all,
+              selectedIndex: 0,
+              onFilterChanged: (_) {},
+              onSelectIndex: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('In progress'), findsOneWidget);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ProgressTrendCard(
+              snapshot: buildTrendSnapshot(isOngoing: false),
+              filter: ActivityFilter.all,
+              selectedIndex: 0,
+              onFilterChanged: (_) {},
+              onSelectIndex: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('In progress'), findsNothing);
+    });
+  });
 }

@@ -205,11 +205,16 @@ abstract class ProgressAggregator {
       }
     }
 
+    final todayKey = DaySettings.dayKey(endDay);
+    final isTodayFinalized = settings.isDayEndedEarly(now) ||
+        (focusByDay[todayKey]?.isFinalized ?? false);
+
     final chartPoints = _buildChartPoints(
       range: range,
       startDay: startDay,
       endDay: endDay,
       dayEvalByKey: currentPeriod.dayEvalByKey,
+      isTodayFinalized: isTodayFinalized,
     );
 
     final goalsSummary = _computeGoalsSummary(
@@ -322,6 +327,7 @@ abstract class ProgressAggregator {
     required DateTime startDay,
     required DateTime endDay,
     required Map<String, _DayEval> dayEvalByKey,
+    required bool isTodayFinalized,
   }) {
     final shortWeekFmt = DateFormat('EEE');
     final shortDateFmt = DateFormat('MMM d');
@@ -353,6 +359,7 @@ abstract class ProgressAggregator {
             unbrokenDays: (eval?.summary.isUnbroken ?? false) ? 1 : 0,
             goalsCompleted: eval?.summary.goalsCompleted ?? 0,
             isWeeklyBucket: false,
+            isOngoing: cursor == endDay && !isTodayFinalized,
           ),
         );
         cursor = DateTime(cursor.year, cursor.month, cursor.day + 1);
@@ -439,6 +446,7 @@ abstract class ProgressAggregator {
           unbrokenDays: unbrokenDays,
           goalsCompleted: goalsCompleted,
           isWeeklyBucket: true,
+          isOngoing: bucketEnd == endDay && !isTodayFinalized,
         ),
       );
 
