@@ -125,5 +125,38 @@ void main() {
       expect(selected, isNotNull);
       expect(selected, greaterThan(0));
     });
+
+    testWidgets('renders ongoing trailing point across 1, 2, 7, and 30 points',
+        (tester) async {
+      for (final count in [1, 2, 7, 30]) {
+        final points = [
+          for (var i = 0; i < count; i++)
+            AppLineChartPoint(
+              value: ((i * 17) % 101).toDouble(),
+              xLabel: 'D$i',
+              isOngoing: i == count - 1,
+              markerCount: count == 7 && i == 6 ? 1 : 0,
+            ),
+        ];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: AppLineChart(
+                  points: points,
+                  lineColor: Colors.orange,
+                  averageValue: 50,
+                  showPointDots: count <= 7,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(AppLineChart), findsOneWidget);
+      }
+    });
   });
 }

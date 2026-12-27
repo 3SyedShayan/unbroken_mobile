@@ -10,12 +10,14 @@ class AppLineChartPoint {
   final String xLabel;
   final bool hasData;
   final int markerCount;
+  final bool isOngoing;
 
   const AppLineChartPoint({
     required this.value,
     required this.xLabel,
     this.hasData = true,
     this.markerCount = 0,
+    this.isOngoing = false,
   });
 }
 
@@ -238,25 +240,68 @@ class _LineChartPainter extends CustomPainter {
     }
 
     // 4. Build monotone cubic path (Fritsch-Carlson) so curve never overshoots.
-    final linePath = _buildMonotoneCubicPath(coords);
+    final hasTrailingOngoing = coords.length >= 2 && points.last.isOngoing;
+    final (:solidPath, :ongoingSegmentPath) = _buildSplitMonotonePaths(
+      coords,
+      splitLastSegment: hasTrailingOngoing,
+    );
 
     // 5. Area fill under curve.
     if (coords.length >= 2) {
-      final fillPath = Path.from(linePath)
-        ..lineTo(coords.last.dx, plotBottom)
-        ..lineTo(coords.first.dx, plotBottom)
-        ..close();
+      if (hasTrailingOngoing) {
+        if (coords.length >= 3) {
+          final solidFillPath = Path.from(solidPath)
+            ..lineTo(coords[coords.length - 2].dx, plotBottom)
+            ..lineTo(coords.first.dx, plotBottom)
+            ..close();
+          final solidFillPaint = Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                lineColor.withValues(alpha: 0.24 * revealProgress),
+                lineColor.withValues(alpha: 0.0),
+              ],
+            ).createShader(
+              Rect.fromLTRB(plotLeft, plotTop, plotRight, plotBottom),
+            );
+          canvas.drawPath(solidFillPath, solidFillPaint);
+        }
+        final ongoingFillPath = Path.from(ongoingSegmentPath)
+          ..lineTo(coords.last.dx, plotBottom)
+          ..lineTo(coords[coords.length - 2].dx, plotBottom)
+          ..close();
+        final ongoingFillPaint = Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              lineColor.withValues(alpha: 0.10 * revealProgress),
+              lineColor.withValues(alpha: 0.0),
+            ],
+          ).createShader(
+            Rect.fromLTRB(plotLeft, plotTop, plotRight, plotBottom),
+          );
+        canvas.drawPath(ongoingFillPath, ongoingFillPaint);
+      } else {
+        final fillPath = Path.from(solidPath)
+          ..lineTo(coords.last.dx, plotBottom)
+          ..lineTo(coords.first.dx, plotBottom)
+          ..close();
 
-      final fillPaint = Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            lineColor.withValues(alpha: 0.24 * revealProgress),
-            lineColor.withValues(alpha: 0.0),
-          ],
-        ).createShader(Rect.fromLTRB(plotLeft, plotTop, plotRight, plotBottom));
-      canvas.drawPath(fillPath, fillPaint);
+        final fillPaint = Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              lineColor.withValues(alpha: 0.24 * revealProgress),
+              lineColor.withValues(alpha: 0.0),
+            ],
+          ).createShader(
+            Rect.fromLTRB(plotLeft, plotTop, plotRight, plotBottom),
+          );
+        canvas.drawPath(fillPath, fillPaint);
+      }
     }
 
     // 6. Selected vertical cursor hairline.
@@ -280,13 +325,38 @@ class _LineChartPainter extends CustomPainter {
 
     // 7. Stroke the curve.
     if (coords.length >= 2) {
-      final strokePaint = Paint()
-        ..color = lineColor
-        ..strokeWidth = 2.4
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..style = PaintingStyle.stroke;
-      canvas.drawPath(linePath, strokePaint);
+      if (hasTrailingOngoing) {
+        if (coords.length >= 3) {
+          final strokePaint = Paint()
+            ..color = lineColor
+            ..strokeWidth = 2.4
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round
+            ..style = PaintingStyle.stroke;
+          canvas.drawPath(solidPath, strokePaint);
+        }
+        final ongoingPaint = Paint()
+          ..color = lineColor.withValues(alpha: 0.78)
+          ..strokeWidth = 2.2
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..style = PaintingStyle.stroke;
+        _drawDashedPath(
+          canvas,
+          ongoingSegmentPath,
+          ongoingPaint,
+          dashWidth: 4.0,
+          gapWidth: 3.5,
+        );
+      } else {
+        final strokePaint = Paint()
+          ..color = lineColor
+          ..strokeWidth = 2.4
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..style = PaintingStyle.stroke;
+        canvas.drawPath(solidPath, strokePaint);
+      }
     }
 
     // 8. Draw points & goal milestone diamond markers.
@@ -295,7 +365,35 @@ class _LineChartPainter extends CustomPainter {
       final pos = coords[i];
       final isSelected = selectedIndex == i;
 
-      if (pt.markerCount > 0 && !isSelected) {
+      if (pt.isOngoing && !isSelected) {
+        canvas.drawCircle(
+          pos,
+          6.5,
+          Paint()..color = lineColor.withValues(alpha: 0.16),
+        );
+        if (pt.markerCount > 0) {
+          _drawDiamondMarker(canvas, pos, radius: 4.5);
+        } else {
+          canvas.drawCircle(
+            pos,
+            3.8,
+            Paint()..color = surfaceColor,
+          );
+          canvas.drawCircle(
+            pos,
+            3.8,
+            Paint()
+              ..color = lineColor
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.8,
+          );
+          canvas.drawCircle(
+            pos,
+            1.4,
+            Paint()..color = lineColor,
+          );
+        }
+      } else if (pt.markerCount > 0 && !isSelected) {
         _drawDiamondMarker(canvas, pos, radius: 4.5);
       } else if (showPointDots && !isSelected) {
         canvas.drawCircle(
@@ -345,12 +443,16 @@ class _LineChartPainter extends CustomPainter {
         plotLeft - 8,
         size.width - labelWidth,
       );
+      final tickStyle = points[idx].isOngoing
+          ? labelStyle.copyWith(color: lineColor, fontWeight: FontWeight.w600)
+          : labelStyle;
       _drawText(
         canvas,
         text,
         Offset(clampedLeft, plotBottom + 7),
         maxWidth: labelWidth,
         align: TextAlign.center,
+        style: tickStyle,
       );
     }
   }
@@ -370,14 +472,30 @@ class _LineChartPainter extends CustomPainter {
     return sorted;
   }
 
-  Path _buildMonotoneCubicPath(List<Offset> pts) {
-    final path = Path();
-    if (pts.isEmpty) return path;
-    path.moveTo(pts.first.dx, pts.first.dy);
-    if (pts.length == 1) return path;
+  ({Path solidPath, Path ongoingSegmentPath}) _buildSplitMonotonePaths(
+    List<Offset> pts, {
+    required bool splitLastSegment,
+  }) {
+    final solidPath = Path();
+    final ongoingPath = Path();
+    if (pts.isEmpty) {
+      return (solidPath: solidPath, ongoingSegmentPath: ongoingPath);
+    }
+    if (pts.length == 1) {
+      solidPath.moveTo(pts.first.dx, pts.first.dy);
+      return (solidPath: solidPath, ongoingSegmentPath: ongoingPath);
+    }
     if (pts.length == 2) {
-      path.lineTo(pts[1].dx, pts[1].dy);
-      return path;
+      if (splitLastSegment) {
+        ongoingPath
+          ..moveTo(pts[0].dx, pts[0].dy)
+          ..lineTo(pts[1].dx, pts[1].dy);
+      } else {
+        solidPath
+          ..moveTo(pts[0].dx, pts[0].dy)
+          ..lineTo(pts[1].dx, pts[1].dy);
+      }
+      return (solidPath: solidPath, ongoingSegmentPath: ongoingPath);
     }
 
     final n = pts.length;
@@ -403,14 +521,46 @@ class _LineChartPainter extends CustomPainter {
       }
     }
 
+    solidPath.moveTo(pts.first.dx, pts.first.dy);
+    final lastIdx = n - 2;
     for (var i = 0; i < n - 1; i++) {
       final dx = dxs[i] / 3.0;
       final cp1 = Offset(pts[i].dx + dx, pts[i].dy + tangents[i] * dx);
       final cp2 =
           Offset(pts[i + 1].dx - dx, pts[i + 1].dy - tangents[i + 1] * dx);
-      path.cubicTo(cp1.dx, cp1.dy, cp2.dx, cp2.dy, pts[i + 1].dx, pts[i + 1].dy);
+      if (splitLastSegment && i == lastIdx) {
+        ongoingPath
+          ..moveTo(pts[i].dx, pts[i].dy)
+          ..cubicTo(cp1.dx, cp1.dy, cp2.dx, cp2.dy, pts[i + 1].dx, pts[i + 1].dy);
+      } else {
+        solidPath.cubicTo(
+          cp1.dx,
+          cp1.dy,
+          cp2.dx,
+          cp2.dy,
+          pts[i + 1].dx,
+          pts[i + 1].dy,
+        );
+      }
     }
-    return path;
+    return (solidPath: solidPath, ongoingSegmentPath: ongoingPath);
+  }
+
+  void _drawDashedPath(
+    Canvas canvas,
+    Path path,
+    Paint paint, {
+    required double dashWidth,
+    required double gapWidth,
+  }) {
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final end = math.min(distance + dashWidth, metric.length);
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+        distance += dashWidth + gapWidth;
+      }
+    }
   }
 
   void _drawDiamondMarker(Canvas canvas, Offset center, {required double radius}) {
@@ -461,9 +611,10 @@ class _LineChartPainter extends CustomPainter {
     Offset topLeft, {
     required double maxWidth,
     required TextAlign align,
+    TextStyle? style,
   }) {
     final tp = TextPainter(
-      text: TextSpan(text: text, style: labelStyle),
+      text: TextSpan(text: text, style: style ?? labelStyle),
       textAlign: align,
       textDirection: TextDirection.ltr,
       maxLines: 1,
